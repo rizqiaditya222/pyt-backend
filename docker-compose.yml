@@ -1,0 +1,16 @@
+# PostgreSQL untuk pengembangan lokal. Jalankan: docker compose up -d
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pyt
+      POSTGRES_PASSWORD: pyt
+      POSTGRES_DB: pyt
+    ports:
+      - "5432:5432"
+    volumes:
+      - pyt-db:/var/lib/postgresql
+
+volumes:
+  pyt-db:
