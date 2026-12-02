@@ -1,0 +1,37 @@
+# Compose produksi di pyt-server (/srv/pyt/app). Disalin oleh scripts/deploy.sh.
+# Rahasia ada di /srv/pyt/app/.env (dibuat sekali dengan deploy/buat-env.sh, tidak pernah di-commit).
+name: pyt
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pyt
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+      POSTGRES_DB: pyt
+    volumes:
+      - pyt-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pyt -d pyt"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./sumber
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://pyt:${POSTGRES_PASSWORD}@db:5432/pyt
+      PORT: "3000"
+      # nginx di depan aplikasi, agar batas laju memakai IP asli.
+      TRUST_PROXY: "1"
+    ports:
+      # Hanya untuk nginx di host. Tidak terbuka ke internet.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pyt-db:
