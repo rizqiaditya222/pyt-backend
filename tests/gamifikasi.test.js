@@ -258,6 +258,8 @@ describe('gamifikasi lewat API', () => {
     const p = res.body;
     // Latihan 4 + misi 10 + combo (S5 S6 S1 S2 misi setelah S3 S4 S5: 4) = 18, belum capai target 20.
     expect(p.totalXp).toBe(18);
+    expect(p.email).toMatch(/@contoh\.id$/);
+    expect(Date.parse(p.bergabung)).not.toBeNaN();
     expect(p.levelSelesai).toBe(1);
     expect(p.akurasi).toBe(Math.round((6 * 100) / 8));
     expect(p.targetHarian).toEqual({ target: 20, xpHariIni: 0, tercapai: false });

@@ -101,6 +101,8 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
       const dari = geserHari(hariIni, -6);
       const perTanggal = await repo.xpPerTanggal(client, penggunaId, dari, hariIni);
       return {
+        email: p.email,
+        bergabung: p.dibuat_pada,
         totalXp: await repo.totalXp(client, penggunaId),
         streak,
         targetHarian,

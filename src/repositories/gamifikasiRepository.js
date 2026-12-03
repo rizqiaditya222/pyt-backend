@@ -1,7 +1,10 @@
 const { SUMBER } = require('../aturan/xp');
 
 async function pengguna(db, id) {
-  const { rows } = await db.query('SELECT id, zona_waktu, target_harian FROM pengguna WHERE id = $1', [id]);
+  const { rows } = await db.query(
+    'SELECT id, email, dibuat_pada, zona_waktu, target_harian FROM pengguna WHERE id = $1',
+    [id],
+  );
   return rows[0] ?? null;
 }
 
