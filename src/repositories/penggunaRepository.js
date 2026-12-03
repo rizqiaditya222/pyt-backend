@@ -23,4 +23,8 @@ async function tautkanGoogle(db, id, sub) {
   return rows[0];
 }
 
-module.exports = { cariDenganEmail, cariDenganGoogleSub, buat, tautkanGoogle };
+async function aturZona(db, id, zona) {
+  await db.query('UPDATE pengguna SET zona_waktu = $2 WHERE id = $1', [id, zona]);
+}
+
+module.exports = { cariDenganEmail, cariDenganGoogleSub, buat, tautkanGoogle, aturZona };

@@ -81,7 +81,7 @@ function periksaJawabanSoal(spesifikasi, jejak, jawabanSoal) {
   }
 }
 
-function buatHasilService({ db }) {
+function buatHasilService({ db, gamifikasi }) {
   async function statusSekarang(client, penggunaId, level) {
     const pertama = await levelRepository.setelah(client, 0);
     const status = (await progresRepository.status(client, penggunaId, level.id))
@@ -106,10 +106,16 @@ function buatHasilService({ db }) {
         if (lama.pengguna_id !== penggunaId || lama.level_id !== levelId) {
           throw new GalatApi(409, 'ID_KLIEN_DIPAKAI', 'Kiriman ini bentrok dengan kiriman lain. Coba kirim ulang.');
         }
-        return { levelId, ...(await statusSekarang(client, penggunaId, level)), duplikat: true };
+        return {
+          levelId,
+          ...(await statusSekarang(client, penggunaId, level)),
+          duplikat: true,
+          ...(await gamifikasi.hasilKirimanLama(client, penggunaId, kiriman.idKlien)),
+        };
       }
 
       const { status } = await statusSekarang(client, penggunaId, level);
+      const sudahSelesai = status === 'SELESAI';
       if (status === 'TERKUNCI') {
         throw new GalatApi(403, 'LEVEL_TERKUNCI', 'Level ini masih terkunci. Selesaikan level sebelumnya dulu.');
       }
@@ -128,7 +134,8 @@ function buatHasilService({ db }) {
         const berikut = await levelRepository.setelah(client, level.urutan);
         if (berikut) await progresRepository.buka(client, penggunaId, berikut.id);
       }
-      return { levelId, ...(await statusSekarang(client, penggunaId, level)), duplikat: false };
+      const gamifikasiHasil = await gamifikasi.catatHasilLevel(client, { penggunaId, level, kiriman, sudahSelesai });
+      return { levelId, ...(await statusSekarang(client, penggunaId, level)), duplikat: false, ...gamifikasiHasil };
     });
   }
 

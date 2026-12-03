@@ -3,22 +3,26 @@ const bawaan = require('./config');
 const kesehatan = require('./routes/kesehatan');
 const { ruteAuth } = require('./routes/auth');
 const { rutePeta, ruteLevel } = require('./routes/level');
+const { ruteProfil, ruteLencana } = require('./routes/profil');
 const { tidakDitemukan, penanganGalat } = require('./middleware/galat');
 const { wajibMasuk } = require('./middleware/auth');
 const { buatTokenService } = require('./services/tokenService');
 const { buatAuthService } = require('./services/authService');
 const { buatLevelService } = require('./services/levelService');
 const { buatHasilService } = require('./services/hasilService');
+const { buatGamifikasiService } = require('./services/gamifikasiService');
 const { buatVerifikasiGoogle } = require('./services/googleVerifier');
 const { buatAuthController } = require('./controllers/authController');
 const { buatLevelController } = require('./controllers/levelController');
+const { buatProfilController } = require('./controllers/profilController');
 
 /**
  * Membuat aplikasi Express tanpa menyalakan server, agar bisa diuji dengan Supertest.
  * Lapisan: routes -> controllers -> services -> repositories (docs/02).
- * `db` adalah pg.Pool. Tanpa db hanya /kesehatan yang aktif.
+ * `db` adalah pg.Pool. Tanpa db hanya /kesehatan yang aktif. `jam` menimpa waktu server di test
+ * (hari untuk streak dan target harian).
  */
-function buatApp({ db, config: timpa = {}, verifikasiGoogle } = {}) {
+function buatApp({ db, config: timpa = {}, verifikasiGoogle, jam } = {}) {
   const config = { ...bawaan, ...timpa };
   const app = express();
   app.disable('x-powered-by');
@@ -38,15 +42,19 @@ function buatApp({ db, config: timpa = {}, verifikasiGoogle } = {}) {
       tokenService,
       verifikasiGoogle: verifikasiGoogle ?? buatVerifikasiGoogle(config.googleClientId),
     });
+    const gamifikasi = buatGamifikasiService({ db, jam });
     const levelController = buatLevelController({
       levelService: buatLevelService({ db }),
-      hasilService: buatHasilService({ db }),
+      hasilService: buatHasilService({ db, gamifikasi }),
     });
+    const profilController = buatProfilController(gamifikasi);
     const masuk = wajibMasuk(tokenService);
 
     app.use('/auth', ruteAuth({ config, controller: buatAuthController(authService), wajibMasuk: masuk }));
     app.use('/peta', rutePeta({ controller: levelController, wajibMasuk: masuk }));
     app.use('/level', ruteLevel({ controller: levelController, wajibMasuk: masuk }));
+    app.use('/profil', ruteProfil({ controller: profilController, wajibMasuk: masuk }));
+    app.use('/lencana', ruteLencana({ controller: profilController, wajibMasuk: masuk }));
   }
 
   app.use(tidakDitemukan);

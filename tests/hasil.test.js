@@ -61,7 +61,7 @@ describe('POST /level/:id/hasil', () => {
     });
     const res = await kirim(token, 'L01', isi);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({
+    expect(res.body).toMatchObject({ // bidang gamifikasi diuji di gamifikasi.test.js
       levelId: 'L01', status: 'SELESAI', levelBerikutnya: { id: 'L02', status: 'TERBUKA' }, duplikat: false,
     });
 

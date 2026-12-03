@@ -1,11 +1,17 @@
 const { z } = require('zod');
 
+const { TARGET_PILIHAN } = require('./aturan/xp');
+
 const HASIL = ['BENAR', 'SALAH', 'GALAT', 'GALAT_AWAL', 'BATAS_LANGKAH'];
+
+// Zona waktu perangkat (K16, nama IANA). Opsional; zona yang tidak dikenal diabaikan server.
+const zonaWaktu = z.string().max(64).optional();
 
 const masukEmail = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
   // bcrypt hanya membaca 72 byte pertama.
   kataSandi: z.string().min(8).refine((s) => Buffer.byteLength(s) <= 72),
+  zonaWaktu,
 });
 
 const galatMasukEmail = {
@@ -13,12 +19,13 @@ const galatMasukEmail = {
   kataSandi: { kode: 'SANDI_TIDAK_VALID', pesan: 'Kata sandi minimal 8 karakter.' },
 };
 
-const masukGoogle = z.object({ idToken: z.string().min(1).max(4096) });
+const masukGoogle = z.object({ idToken: z.string().min(1).max(4096), zonaWaktu });
 
 const tokenRefresh = z.object({ tokenRefresh: z.string().min(1).max(2048) });
 
 const hasil = z.object({
   idKlien: z.uuid(),
+  zonaWaktu,
   selesai: z.boolean(),
   percobaan: z
     .array(
@@ -46,4 +53,14 @@ const hasil = z.object({
     .default([]),
 });
 
-module.exports = { masukEmail, galatMasukEmail, masukGoogle, tokenRefresh, hasil };
+const targetHarian = z.object({
+  targetHarian: z.number().int().refine((n) => TARGET_PILIHAN.includes(n)),
+});
+
+const galatTargetHarian = {
+  targetHarian: { kode: 'TARGET_TIDAK_VALID', pesan: `Target harian hanya bisa ${TARGET_PILIHAN.join(', ')} XP.` },
+};
+
+module.exports = {
+  masukEmail, galatMasukEmail, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
+};

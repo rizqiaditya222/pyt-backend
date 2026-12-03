@@ -1,0 +1,9 @@
+function buatProfilController(gamifikasi) {
+  return {
+    profil: async (req, res) => res.json(await gamifikasi.profil(req.pengguna.id)),
+    aturTarget: async (req, res) => res.json(await gamifikasi.aturTarget(req.pengguna.id, req.body.targetHarian)),
+    lencana: async (req, res) => res.json(await gamifikasi.lencana(req.pengguna.id)),
+  };
+}
+
+module.exports = { buatProfilController };

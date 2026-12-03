@@ -4,6 +4,7 @@ const { GalatApi } = require('../middleware/galat');
 const penggunaRepository = require('../repositories/penggunaRepository');
 const tokenRepository = require('../repositories/tokenRepository');
 const { tokenTidakValid } = require('./tokenService');
+const { zonaSah } = require('../aturan/hari');
 
 function bentukPengguna(baris, baru) {
   return { id: baris.id, email: baris.email, baru };
@@ -92,7 +93,18 @@ function buatAuthService({ db, config, tokenService, verifikasiGoogle }) {
     await tokenRepository.cabut(db, isi.id);
   }
 
-  return { masukEmail, masukGoogle, refresh, keluar };
+  /** Zona waktu perangkat (K16) disimpan setiap kali masuk. Zona yang tidak dikenal diabaikan. */
+  async function simpanZona(hasil, zonaWaktu) {
+    if (zonaSah(zonaWaktu)) await penggunaRepository.aturZona(db, hasil.pengguna.id, zonaWaktu);
+    return hasil;
+  }
+
+  return {
+    masukEmail: async (isi) => simpanZona(await masukEmail(isi), isi.zonaWaktu),
+    masukGoogle: async (isi) => simpanZona(await masukGoogle(isi), isi.zonaWaktu),
+    refresh,
+    keluar,
+  };
 }
 
 module.exports = { buatAuthService };

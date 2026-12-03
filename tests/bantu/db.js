@@ -36,8 +36,8 @@ async function siapkanDb({ denganSeed = true } = {}) {
   return { db, skema, bersihkan };
 }
 
-function buatAppUji(db, { config = {}, verifikasiGoogle } = {}) {
-  return buatApp({ db, config: { ...CONFIG_UJI, ...config }, verifikasiGoogle });
+function buatAppUji(db, { config = {}, verifikasiGoogle, jam } = {}) {
+  return buatApp({ db, config: { ...CONFIG_UJI, ...config }, verifikasiGoogle, jam });
 }
 
 module.exports = { siapkanDb, buatAppUji, DATA_DIR, CONFIG_UJI };
