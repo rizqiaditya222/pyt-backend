@@ -268,11 +268,13 @@ describe('gamifikasi lewat API', () => {
     expect(p.penguasaan).toHaveLength(4);
   });
 
-  it('PUT /profil/target hanya menerima 10, 20, atau 30', async () => {
+  it('PUT /profil/target hanya menerima 10, 20, 30, atau 50', async () => {
     const { token } = await penggunaBaru();
     const salah = await request(app).put('/profil/target').set('Authorization', `Bearer ${token}`).send({ targetHarian: 15 });
     expect(salah.status).toBe(400);
     expect(salah.body.galat.kode).toBe('TARGET_TIDAK_VALID');
+    const intens = await request(app).put('/profil/target').set('Authorization', `Bearer ${token}`).send({ targetHarian: 50 });
+    expect(intens.body).toEqual({ targetHarian: 50 });
     const benar = await request(app).put('/profil/target').set('Authorization', `Bearer ${token}`).send({ targetHarian: 30 });
     expect(benar.body).toEqual({ targetHarian: 30 });
     const res = await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z'));

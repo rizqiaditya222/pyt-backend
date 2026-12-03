@@ -4,7 +4,7 @@
 -- K16: hari dihitung di zona perangkat (nama IANA). Bawaan WIB sampai perangkat mengirim zonanya.
 ALTER TABLE pengguna
   ADD COLUMN zona_waktu    text    NOT NULL DEFAULT 'Asia/Jakarta',
-  ADD COLUMN target_harian integer NOT NULL DEFAULT 20 CHECK (target_harian IN (10, 20, 30));
+  ADD COLUMN target_harian integer NOT NULL DEFAULT 20 CHECK (target_harian IN (10, 20, 30, 50));
 
 -- Satu baris per sumber XP per kiriman. `tanggal` = hari lokal pengguna saat XP didapat, disimpan
 -- agar streak dan bonus target tidak bergeser bila zona pengguna berubah kemudian.

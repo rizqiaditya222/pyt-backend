@@ -16,8 +16,8 @@ const XP = {
   TARGET_HARIAN: 10, // sekali sehari, saat XP hari itu mencapai target
 };
 
-/** Pilihan target harian (Onboarding: Santai 10, Biasa 20, Serius 30). */
-const TARGET_PILIHAN = [10, 20, 30];
+/** Pilihan target harian (Onboarding: Santai 10, Biasa 20, Serius 30, Intens 50). */
+const TARGET_PILIHAN = [10, 20, 30, 50];
 const TARGET_BAWAAN = 20;
 
 const SUMBER = {
