@@ -31,6 +31,19 @@ const hasil = z.object({
       }),
     )
     .max(1000),
+  // Jawaban soal latihan (docs/06). Opsional agar antrean dari versi aplikasi lama tetap diterima.
+  jawabanSoal: z
+    .array(
+      z.object({
+        soalId: z.string().min(1).max(64),
+        jawaban: z.string().max(4000),
+        benar: z.boolean(),
+        waktu: z.iso.datetime({ offset: true }),
+        durasiMs: z.number().int().min(0).max(86_400_000),
+      }),
+    )
+    .max(1000)
+    .default([]),
 });
 
 module.exports = { masukEmail, galatMasukEmail, masukGoogle, tokenRefresh, hasil };

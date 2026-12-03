@@ -42,6 +42,45 @@ function periksa(spesifikasi, jejak, { selesai, percobaan }) {
   }
 }
 
+/**
+ * Menilai ulang satu jawaban latihan dari spesifikasi dan jejak level. Bentuk `jawaban` mengikuti
+ * aplikasi: teks pilihan, `true`/`false`, nomor baris, atau kunci susunan (docs/06).
+ */
+function nilaiJawaban(soal, jawaban, jejak) {
+  switch (soal.jenis) {
+    case 'tebak_output':
+    case 'isi_rumpang':
+    case 'lacak_variabel':
+      return jawaban === soal.pilihan[soal.jawaban];
+    case 'benar_salah':
+      return jawaban === String(soal.jawaban);
+    case 'cari_bug':
+      return jawaban === String(soal.barisSalah);
+    case 'susun_blok': {
+      const jl = jejak.latihan?.[soal.id];
+      const id = jl?.susunan[jawaban];
+      return Boolean(id) && jl.jejak[id].hasil === 'BENAR';
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Jawaban latihan harus milik soal latihan level ini, dan nilai `benar` dari klien harus sama dengan
+ * penilaian server. Kelengkapan tidak diwajibkan, karena antrean versi lama tidak membawa jawaban.
+ */
+function periksaJawabanSoal(spesifikasi, jejak, jawabanSoal) {
+  const soal = new Map((spesifikasi.soal ?? []).filter((s) => s.jenis !== 'misi').map((s) => [s.id, s]));
+  for (const j of jawabanSoal) {
+    const s = soal.get(j.soalId);
+    if (!s) throw hasilTidakSah('Ada jawaban untuk soal yang bukan bagian level ini.');
+    if (nilaiJawaban(s, j.jawaban, jejak) !== j.benar) {
+      throw hasilTidakSah('Penilaian jawaban latihan tidak sesuai dengan kunci.');
+    }
+  }
+}
+
 function buatHasilService({ db }) {
   async function statusSekarang(client, penggunaId, level) {
     const pertama = await levelRepository.setelah(client, 0);
@@ -76,9 +115,13 @@ function buatHasilService({ db }) {
       }
       const { isi: jejak } = await levelRepository.jejak(client, levelId);
       periksa(level.spesifikasi, jejak, kiriman);
+      periksaJawabanSoal(level.spesifikasi, jejak, kiriman.jawabanSoal);
 
       await hasilRepository.simpanPercobaan(client, {
         penggunaId, levelId, idKlien: kiriman.idKlien, percobaan: kiriman.percobaan,
+      });
+      await hasilRepository.simpanJawabanSoal(client, {
+        penggunaId, levelId, idKlien: kiriman.idKlien, jawabanSoal: kiriman.jawabanSoal,
       });
       if (kiriman.selesai) {
         await progresRepository.tandaiSelesai(client, penggunaId, levelId);
@@ -92,4 +135,4 @@ function buatHasilService({ db }) {
   return { kirim };
 }
 
-module.exports = { buatHasilService, periksa, percobaanTerakhir };
+module.exports = { buatHasilService, periksa, percobaanTerakhir, nilaiJawaban, periksaJawabanSoal };

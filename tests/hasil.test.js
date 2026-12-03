@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const request = require('supertest');
 const { siapkanDb, buatAppUji, DATA_DIR } = require('./bantu/db');
-const { periksa } = require('../src/services/hasilService');
+const { periksa, nilaiJawaban } = require('../src/services/hasilService');
 
 let uji;
 let app;
@@ -211,5 +211,101 @@ describe('periksa (pencocokan kunci susunan ke jejak BENAR)', () => {
         else expect(lolos).toThrow(expect.objectContaining({ kode: 'HASIL_TIDAK_SAH' }));
       }
     }
+  });
+});
+
+/** Jawaban kunci (benar) untuk setiap soal latihan level, dalam bentuk kiriman aplikasi. */
+function jawabanKunci(id) {
+  const spec = baca('spec', `${id}.json`);
+  const jejak = baca('generated', `${id}.jejak.json`);
+  return spec.soal.filter((s) => s.jenis !== 'misi').map((s) => {
+    let jawaban;
+    if (s.jenis === 'benar_salah') jawaban = String(s.jawaban);
+    else if (s.jenis === 'cari_bug') jawaban = String(s.barisSalah);
+    else if (s.jenis === 'susun_blok') {
+      const jl = jejak.latihan[s.id];
+      jawaban = Object.keys(jl.susunan).find((k) => jl.jejak[jl.susunan[k]].hasil === 'BENAR');
+    } else jawaban = s.pilihan[s.jawaban];
+    return { soalId: s.id, jawaban, benar: true, waktu: '2026-12-02T05:58:00Z', durasiMs: 4200 };
+  });
+}
+
+describe('jawaban soal latihan', () => {
+  it('tersimpan bersama hasil level, termasuk jawaban salah lalu ulangan', async () => {
+    const { token, id } = await penggunaBaru();
+    await kirim(token, 'L01', kirimanBenar('L01'));
+    const isi = kirimanBenar('L02');
+    const salah = { soalId: 'L02-S1', jawaban: 'suara', benar: false, waktu: '2026-12-02T05:57:00Z', durasiMs: 3000 };
+    isi.jawabanSoal = [salah, ...jawabanKunci('L02')];
+    const res = await kirim(token, 'L02', isi);
+    expect(res.status).toBe(200);
+    const { rows } = await uji.db.query(
+      'SELECT soal_id, jawaban, benar, durasi_ms FROM percobaan_soal WHERE pengguna_id = $1 ORDER BY id', [id],
+    );
+    expect(rows).toHaveLength(7);
+    expect(rows[0]).toEqual({ soal_id: 'L02-S1', jawaban: 'suara', benar: false, durasi_ms: 3000 });
+    expect(rows.slice(1).every((r) => r.benar)).toBe(true);
+    expect(rows.map((r) => r.soal_id)).toContain('L02-S5');
+  });
+
+  it('kiriman tanpa jawabanSoal (antrean versi lama) tetap diterima', async () => {
+    const { token } = await penggunaBaru();
+    expect((await kirim(token, 'L01', kirimanBenar('L01'))).status).toBe(200);
+  });
+
+  it('menolak jawaban yang mengaku benar padahal salah', async () => {
+    const { token } = await penggunaBaru();
+    const isi = kirimanBenar('L01');
+    isi.jawabanSoal = [{ soalId: 'L01-S1', jawaban: '"Halo"', benar: true, waktu: '2026-12-02T05:58:00Z', durasiMs: 1000 }];
+    const res = await kirim(token, 'L01', isi);
+    expect(res.status).toBe(422);
+    expect(res.body.galat.kode).toBe('HASIL_TIDAK_SAH');
+  });
+
+  it('menolak jawaban untuk soal di luar level atau untuk misi', async () => {
+    const { token } = await penggunaBaru();
+    for (const soalId of ['L02-S1', 'L01-S7']) {
+      const isi = kirimanBenar('L01');
+      isi.jawabanSoal = [{ soalId, jawaban: 'x', benar: false, waktu: '2026-12-02T05:58:00Z', durasiMs: 1000 }];
+      expect((await kirim(token, 'L01', isi)).status).toBe(422);
+    }
+  });
+
+  it('validasi bentuk jawabanSoal', async () => {
+    const { token } = await penggunaBaru();
+    const isi = kirimanBenar('L01');
+    isi.jawabanSoal = [{ soalId: 'L01-S1', jawaban: 'Halo', benar: true, waktu: 'kemarin', durasiMs: -1 }];
+    expect((await kirim(token, 'L01', isi)).status).toBe(400);
+  });
+});
+
+const BARIS_BARU = String.fromCharCode(10);
+
+describe('nilaiJawaban (semua soal latihan di data/spec)', () => {
+  it('kunci bernilai benar dan setiap jawaban lain bernilai salah', () => {
+    let diperiksa = 0;
+    for (const id of LEVEL_ADA) {
+      const spec = baca('spec', `${id}.json`);
+      const jejak = baca('generated', `${id}.jejak.json`);
+      for (const s of (spec.soal ?? []).filter((x) => x.jenis !== 'misi')) {
+        diperiksa += 1;
+        if (s.pilihan) {
+          s.pilihan.forEach((p, i) => expect(nilaiJawaban(s, p, jejak)).toBe(i === s.jawaban));
+        } else if (s.jenis === 'benar_salah') {
+          expect(nilaiJawaban(s, String(s.jawaban), jejak)).toBe(true);
+          expect(nilaiJawaban(s, String(!s.jawaban), jejak)).toBe(false);
+        } else if (s.jenis === 'cari_bug') {
+          const n = s.kode.split(BARIS_BARU).length;
+          for (let b = 1; b <= n; b += 1) expect(nilaiJawaban(s, String(b), jejak)).toBe(b === s.barisSalah);
+        } else if (s.jenis === 'susun_blok') {
+          const jl = jejak.latihan[s.id];
+          for (const [k, j] of Object.entries(jl.susunan)) {
+            expect(nilaiJawaban(s, k, jejak)).toBe(jl.jejak[j].hasil === 'BENAR');
+          }
+          expect(nilaiJawaban(s, 'b1:9', jejak)).toBe(false);
+        }
+      }
+    }
+    expect(diperiksa).toBeGreaterThanOrEqual(48);
   });
 });

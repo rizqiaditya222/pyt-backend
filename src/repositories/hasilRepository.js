@@ -35,4 +35,26 @@ async function simpanPercobaan(db, { penggunaId, levelId, idKlien, percobaan }) 
   );
 }
 
-module.exports = { catatKiriman, cariKiriman, simpanPercobaan };
+async function simpanJawabanSoal(db, { penggunaId, levelId, idKlien, jawabanSoal }) {
+  if (jawabanSoal.length === 0) return;
+  await db.query(
+    `INSERT INTO percobaan_soal (pengguna_id, level_id, id_klien, soal_id, jawaban, benar, waktu, durasi_ms)
+     SELECT $1, $2, $3, j.soal_id, j.jawaban, j.benar, j.waktu, j.durasi_ms
+       FROM jsonb_to_recordset($4::jsonb)
+         AS j(soal_id text, jawaban text, benar boolean, waktu timestamptz, durasi_ms integer)`,
+    [
+      penggunaId,
+      levelId,
+      idKlien,
+      JSON.stringify(jawabanSoal.map((j) => ({
+        soal_id: j.soalId,
+        jawaban: j.jawaban,
+        benar: j.benar,
+        waktu: j.waktu,
+        durasi_ms: j.durasiMs,
+      }))),
+    ],
+  );
+}
+
+module.exports = { catatKiriman, cariKiriman, simpanPercobaan, simpanJawabanSoal };
