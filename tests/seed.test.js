@@ -49,4 +49,57 @@ describe('seed', () => {
       fs.rmSync(folder, { recursive: true, force: true });
     }
   });
+
+  describe('soal latihan', () => {
+    const salinLevel = (folder, id, ubahSpec = (s) => s, ubahJejak = (j) => j) => {
+      const spec = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'spec', `${id}.json`), 'utf8'));
+      const jejak = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'generated', `${id}.jejak.json`), 'utf8'));
+      fs.writeFileSync(path.join(folder, 'spec', `${id}.json`), JSON.stringify(ubahSpec(spec)));
+      fs.writeFileSync(path.join(folder, 'generated', `${id}.jejak.json`), JSON.stringify(ubahJejak(jejak)));
+    };
+    const denganFolder = (isi) => {
+      const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'pyt-soal-'));
+      try {
+        fs.mkdirSync(path.join(folder, 'spec'));
+        fs.mkdirSync(path.join(folder, 'generated'));
+        isi(folder);
+      } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
+      }
+    };
+
+    it('L01-L08 masing-masing berisi 7 soal dan ikut tersimpan di spesifikasi', async () => {
+      const ringkas = bacaData(DATA_DIR).map((d) => d.ringkas);
+      for (const id of ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L08']) {
+        expect(ringkas.find((l) => l.id === id)).toMatchObject({ soal: 7 });
+      }
+      await seed(uji.db, DATA_DIR);
+      const { rows } = await uji.db.query(`SELECT spesifikasi FROM level WHERE id = 'L02'`);
+      const soal = rows[0].spesifikasi.soal;
+      expect(soal.map((s) => s.id)).toEqual(['L02-S1', 'L02-S2', 'L02-S3', 'L02-S4', 'L02-S5', 'L02-S6', 'L02-S7']);
+      expect(soal[6]).toEqual({ id: 'L02-S7', jenis: 'misi', puzzle: 'L02-P1' });
+    });
+
+    it('menolak id soal yang tidak berurutan', () => denganFolder((folder) => {
+      salinLevel(folder, 'L01', (s) => { s.soal[2].id = 'L01-S9'; return s; });
+      expect(() => bacaData(folder)).toThrow(/seharusnya L01-S3/);
+    }));
+
+    it('menolak misi yang tidak di S7 atau merujuk puzzle yang tidak ada', () => denganFolder((folder) => {
+      salinLevel(folder, 'L01', (s) => { s.soal[6].puzzle = 'L01-P9'; return s; });
+      expect(() => bacaData(folder)).toThrow(/L01-P9 tidak ada/);
+      salinLevel(folder, 'L01', (s) => { s.soal[6].jenis = 'tebak_output'; return s; });
+      expect(() => bacaData(folder)).toThrow(/misi harus tepat di S7/);
+    }));
+
+    it('menolak susun_blok tanpa jejak latihan BENAR', () => denganFolder((folder) => {
+      salinLevel(folder, 'L02', (s) => s, (j) => { delete j.latihan; return j; });
+      expect(() => bacaData(folder)).toThrow(/latihan L02-S5 tidak ada/);
+      salinLevel(folder, 'L02', (s) => s, (j) => {
+        Object.values(j.latihan['L02-S5'].jejak).forEach((x) => { x.hasil = 'SALAH'; });
+        return j;
+      });
+      expect(() => bacaData(folder)).toThrow(/tidak punya jejak BENAR/);
+    }));
+  });
 });

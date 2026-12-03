@@ -9,6 +9,34 @@ function bacaJson(berkas) {
   return { teks, isi: JSON.parse(teks) };
 }
 
+const JENIS_SOAL = new Set(['tebak_output', 'benar_salah', 'isi_rumpang', 'lacak_variabel', 'cari_bug', 'susun_blok', 'misi']);
+
+/**
+ * Bentuk soal level (docs/05 §Soal latihan): bila ada, tepat 7 soal Lxx-S1..S7, S7 misi yang
+ * merujuk puzzle level itu, dan setiap susun_blok punya jejak latihan dengan susunan BENAR.
+ * Isi soal diperiksa tools/verifikasi_soal sebelum data masuk repo.
+ */
+function periksaSoal(id, spec, jejak) {
+  const soal = spec.soal;
+  if (soal === undefined) return;
+  if (!Array.isArray(soal) || soal.length !== 7) throw new Error(`${id}: soal harus berisi 7 soal.`);
+  const puzzle = new Set(spec.puzzle.map((p) => p.id));
+  soal.forEach((s, i) => {
+    const harapan = `${id}-S${i + 1}`;
+    if (s.id !== harapan) throw new Error(`${id}: soal ke-${i + 1} ber-id ${s.id}, seharusnya ${harapan}.`);
+    if (!JENIS_SOAL.has(s.jenis)) throw new Error(`${s.id}: jenis ${s.jenis} tidak dikenal.`);
+    if ((i === 6) !== (s.jenis === 'misi')) throw new Error(`${s.id}: misi harus tepat di S7.`);
+    if (s.jenis === 'misi' && !puzzle.has(s.puzzle)) throw new Error(`${s.id}: puzzle ${s.puzzle} tidak ada.`);
+    if (s.jenis === 'susun_blok') {
+      const jl = jejak.latihan?.[s.id];
+      if (!jl) throw new Error(`${id}.jejak.json: latihan ${s.id} tidak ada. Jalankan precompute dulu.`);
+      if (!Object.values(jl.jejak).some((j) => j.hasil === 'BENAR')) {
+        throw new Error(`${id}.jejak.json: latihan ${s.id} tidak punya jejak BENAR.`);
+      }
+    }
+  });
+}
+
 /**
  * Membaca semua data/spec/Lxx.json beserta data/generated/Lxx.jejak.json dan memeriksa
  * keduanya cocok dengan katalog. Galat dilempar sebelum basis data disentuh.
@@ -44,8 +72,10 @@ function bacaData(dataDir) {
       susunan += Object.keys(jp.susunan).length;
       jumlahJejak += Object.keys(jp.jejak).length;
     }
+    periksaSoal(id, spec, jejak);
     const versi = crypto.createHash('sha256').update(teks).digest('hex').slice(0, 16);
-    return { id, spec, jejak, versi, ringkas: { id, puzzle: spec.puzzle.length, susunan, jejak: jumlahJejak, versi } };
+    const soal = spec.soal?.length ?? 0;
+    return { id, spec, jejak, versi, ringkas: { id, puzzle: spec.puzzle.length, soal, susunan, jejak: jumlahJejak, versi } };
   });
 }
 

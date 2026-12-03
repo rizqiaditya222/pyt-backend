@@ -11,7 +11,7 @@ async function utama(perintah) {
     if (perintah === 'seed') {
       const ringkas = await seed(pool, config.dataDir);
       for (const l of ringkas) {
-        console.log(`${l.id}: ${l.puzzle} puzzle, ${l.susunan} susunan, ${l.jejak} jejak, versi ${l.versi}`);
+        console.log(`${l.id}: ${l.puzzle} puzzle, ${l.soal} soal, ${l.susunan} susunan, ${l.jejak} jejak, versi ${l.versi}`);
       }
       console.log(`${ringkas.length} level diimpor dari ${config.dataDir}`);
     }
