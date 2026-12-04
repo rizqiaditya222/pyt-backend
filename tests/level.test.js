@@ -40,7 +40,26 @@ describe('GET /peta', () => {
     for (const l of body.level) {
       expect(l.tersedia).toBe(LEVEL_ADA.includes(l.id));
     }
-    expect(body.level.find((l) => l.id === 'L12')).toMatchObject({ bab: 4, urutan: 12, tersedia: false });
+  });
+
+  it('level yang datanya belum diimpor tetap di peta dengan tersedia: false dan menjawab 404', async () => {
+    // Semua level sudah ada di data/spec, jadi data L12 dikosongkan sementara.
+    const { rows: [lama] } = await uji.db.query('SELECT spesifikasi FROM level WHERE id = $1', ['L12']);
+    const { rows: [jejakLama] } = await uji.db.query('SELECT isi, versi FROM jejak_level WHERE level_id = $1', ['L12']);
+    await uji.db.query('UPDATE level SET spesifikasi = NULL WHERE id = $1', ['L12']);
+    await uji.db.query('DELETE FROM jejak_level WHERE level_id = $1', ['L12']);
+    try {
+      const { body } = await get('/peta');
+      expect(body.level.find((l) => l.id === 'L12')).toMatchObject({ bab: 4, urutan: 12, tersedia: false });
+      for (const alamat of ['/level/L12', '/level/L12/jejak']) {
+        const res = await get(alamat);
+        expect(res.status).toBe(404);
+        expect(res.body.galat.kode).toBe('LEVEL_TIDAK_ADA');
+      }
+    } finally {
+      await uji.db.query('UPDATE level SET spesifikasi = $2 WHERE id = $1', ['L12', lama.spesifikasi]);
+      await uji.db.query('INSERT INTO jejak_level (level_id, isi, versi) VALUES ($1, $2, $3)', ['L12', jejakLama.isi, jejakLama.versi]);
+    }
   });
 });
 
@@ -54,6 +73,16 @@ describe('GET /level/:id dan /level/:id/jejak', () => {
     expect(jejak.body).toEqual(baca('generated', `${id}.jejak.json`));
   });
 
+  it('jejak dikirim gzip bila diminta, dan utuh tanpa gzip', async () => {
+    const gzip = await get('/level/L12/jejak').set('Accept-Encoding', 'gzip');
+    expect(gzip.headers['content-encoding']).toBe('gzip');
+    expect(gzip.headers.vary).toMatch(/Accept-Encoding/);
+    expect(gzip.body).toEqual(baca('generated', 'L12.jejak.json'));
+    const polos = await get('/level/L12/jejak').set('Accept-Encoding', 'identity');
+    expect(polos.headers['content-encoding']).toBeUndefined();
+    expect(polos.body).toEqual(gzip.body);
+  });
+
   it('jejak memakai ETag sehingga bisa di-cache', async () => {
     const pertama = await get('/level/L01/jejak');
     expect(pertama.headers.etag).toMatch(/^"[0-9a-f]{16}"$/);
@@ -61,8 +90,8 @@ describe('GET /level/:id dan /level/:id/jejak', () => {
     expect(kedua.status).toBe(304);
   });
 
-  it('level yang belum diimpor atau tidak dikenal menjawab 404', async () => {
-    for (const alamat of ['/level/L12', '/level/L12/jejak', '/level/X99']) {
+  it('level yang tidak dikenal menjawab 404', async () => {
+    for (const alamat of ['/level/L13', '/level/L13/jejak', '/level/X99']) {
       const res = await get(alamat);
       expect(res.status).toBe(404);
       expect(res.body.galat.kode).toBe('LEVEL_TIDAK_ADA');
