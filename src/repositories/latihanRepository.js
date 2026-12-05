@@ -98,10 +98,10 @@ async function kamus(db) {
 /** XP setiap pengguna dalam rentang tanggal (tanggal lokal masing-masing), terbanyak dulu. */
 async function xpPekan(db, dari, sampai) {
   const { rows } = await db.query(
-    `SELECT p.id, p.email, COALESCE(SUM(x.jumlah), 0)::int AS xp
+    `SELECT p.id, p.email, p.nama, COALESCE(SUM(x.jumlah), 0)::int AS xp
        FROM pengguna p
        LEFT JOIN xp_log x ON x.pengguna_id = p.id AND x.tanggal BETWEEN $1 AND $2
-      GROUP BY p.id, p.email, p.dibuat_pada
+      GROUP BY p.id, p.email, p.nama, p.dibuat_pada
       ORDER BY xp DESC, p.dibuat_pada`,
     [dari, sampai],
   );

@@ -98,7 +98,7 @@ describe('gamifikasi lewat API', () => {
 
   async function penggunaBaru(zonaWaktu) {
     const email = `g${crypto.randomBytes(4).toString('hex')}@contoh.id`;
-    const res = await request(app).post('/auth/masuk').send({ email, kataSandi: 'rahasia123', zonaWaktu });
+    const res = await request(app).post('/auth/daftar').send({ nama: 'Uji', email, kataSandi: 'rahasia123', zonaWaktu });
     return { token: res.body.tokenAkses, id: res.body.pengguna.id };
   }
   const kirim = (token, id, isi) => request(app).post(`/level/${id}/hasil`).set('Authorization', `Bearer ${token}`).send(isi);

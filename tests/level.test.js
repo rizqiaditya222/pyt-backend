@@ -13,7 +13,7 @@ const LEVEL_ADA = fs.readdirSync(path.join(DATA_DIR, 'spec')).filter((f) => /^L\
 beforeAll(async () => {
   uji = await siapkanDb();
   app = buatAppUji(uji.db);
-  const res = await request(app).post('/auth/masuk').send({ email: 'peta@contoh.id', kataSandi: 'rahasia123' });
+  const res = await request(app).post('/auth/daftar').send({ nama: 'Peta', email: 'peta@contoh.id', kataSandi: 'rahasia123' });
   token = res.body.tokenAkses;
 });
 afterAll(() => uji.bersihkan());

@@ -168,7 +168,7 @@ function buatLatihanService({ db, gamifikasi }) {
       const hariIni = gamifikasi.hariIni(p);
       const { senin, minggu } = pekan(hariIni);
       const semua = (await repo.xpPekan(client, senin, minggu)).map((r, i) => ({
-        peringkat: i + 1, nama: namaTampilan(r.email), xp: r.xp, kamu: r.id === penggunaId,
+        peringkat: i + 1, nama: r.nama ?? namaTampilan(r.email), xp: r.xp, kamu: r.id === penggunaId,
       }));
       return {
         mulai: senin,

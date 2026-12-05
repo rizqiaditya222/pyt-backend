@@ -34,7 +34,7 @@ function kirimanBenar(id, waktu = '2026-12-02T06:00:00Z') {
 
 async function penggunaBaru() {
   const email = `p${crypto.randomBytes(4).toString('hex')}@contoh.id`;
-  const res = await request(app).post('/auth/masuk').send({ email, kataSandi: 'rahasia123' });
+  const res = await request(app).post('/auth/daftar').send({ nama: 'Uji', email, kataSandi: 'rahasia123' });
   return { token: res.body.tokenAkses, id: res.body.pengguna.id };
 }
 

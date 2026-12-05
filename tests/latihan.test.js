@@ -123,9 +123,9 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
     jamSekarang = '2026-12-04T05:00:00Z';
   });
 
-  async function penggunaBaru(awalan = 'r') {
+  async function penggunaBaru(awalan = 'r', nama = 'Uji') {
     const email = `${awalan}.${crypto.randomBytes(4).toString('hex')}@contoh.id`;
-    const res = await request(app).post('/auth/masuk').send({ email, kataSandi: 'rahasia123', zonaWaktu: 'Asia/Jakarta' });
+    const res = await request(app).post('/auth/daftar').send({ nama, email, kataSandi: 'rahasia123', zonaWaktu: 'Asia/Jakarta' });
     return { token: res.body.tokenAkses, id: res.body.pengguna.id, email };
   }
   const ambil = (token, url) => request(app).get(url).set('Authorization', `Bearer ${token}`);
@@ -263,14 +263,16 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
   });
 
   it('peringkat pekan ini: urut XP, menandai pengguna sendiri, tanpa email', async () => {
-    const a = await penggunaBaru('ayu');
+    const a = await penggunaBaru('ayu', 'Ayu Lestari');
     const b = await penggunaBaru('budi');
+    // Akun lama tanpa nama: nama tampilan dari bagian lokal email.
+    await uji.db.query('UPDATE pengguna SET nama = NULL WHERE id = $1', [b.id]);
     await kirim(a.token, '/level/L01/hasil', sesi('L01', '2026-12-04T03:00:00Z'));
     const res = await ambil(b.token, '/peringkat');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ mulai: '2026-11-30', akhir: '2026-12-06', sisaHari: 2 });
     const urut = res.body.peserta;
-    const posAyu = urut.findIndex((p) => p.nama === 'Ayu');
+    const posAyu = urut.findIndex((p) => p.nama === 'Ayu Lestari');
     const posBudi = urut.findIndex((p) => p.kamu);
     expect(posAyu).toBeGreaterThanOrEqual(0);
     expect(posAyu).toBeLessThan(posBudi);

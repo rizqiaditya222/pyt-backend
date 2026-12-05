@@ -7,16 +7,38 @@ const HASIL = ['BENAR', 'SALAH', 'GALAT', 'GALAT_AWAL', 'BATAS_LANGKAH'];
 // Zona waktu perangkat (K16, nama IANA). Opsional; zona yang tidak dikenal diabaikan server.
 const zonaWaktu = z.string().max(64).optional();
 
-const masukEmail = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-  // bcrypt hanya membaca 72 byte pertama.
-  kataSandi: z.string().min(8).refine((s) => Buffer.byteLength(s) <= 72),
+const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
+// bcrypt hanya membaca 72 byte pertama.
+const kataSandi = z.string().min(8).refine((s) => Buffer.byteLength(s) <= 72);
+
+const masukEmail = z.object({ email, kataSandi, zonaWaktu });
+
+/** Nama tampilan (Peringkat, Profil). "Ulangi sandi" hanya diperiksa di aplikasi. */
+const daftar = z.object({ nama: z.string().trim().min(1).max(40), email, kataSandi, zonaWaktu });
+
+const lupaSandi = z.object({ email });
+
+const aturUlangSandi = z.object({
+  email,
+  kode: z.string().regex(/^\d{6}$/),
+  kataSandiBaru: kataSandi,
   zonaWaktu,
 });
 
 const galatMasukEmail = {
   email: { kode: 'EMAIL_TIDAK_VALID', pesan: 'Alamat email belum benar.' },
   kataSandi: { kode: 'SANDI_TIDAK_VALID', pesan: 'Kata sandi minimal 8 karakter.' },
+};
+
+const galatDaftar = {
+  ...galatMasukEmail,
+  nama: { kode: 'NAMA_TIDAK_VALID', pesan: 'Nama diisi 1 sampai 40 karakter.' },
+};
+
+const galatAturUlangSandi = {
+  email: galatMasukEmail.email,
+  kode: { kode: 'KODE_SALAH', pesan: 'Kode terdiri dari 6 angka.' },
+  kataSandiBaru: galatMasukEmail.kataSandi,
 };
 
 const masukGoogle = z.object({ idToken: z.string().min(1).max(4096), zonaWaktu });
@@ -93,6 +115,6 @@ const galatTargetHarian = {
 };
 
 module.exports = {
-  masukEmail, galatMasukEmail, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
+  masukEmail, galatMasukEmail, daftar, galatDaftar, lupaSandi, aturUlangSandi, galatAturUlangSandi, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
   hasilReview, hasilTantangan, saringReview,
 };

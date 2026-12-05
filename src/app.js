@@ -14,6 +14,7 @@ const { buatHasilService } = require('./services/hasilService');
 const { buatGamifikasiService } = require('./services/gamifikasiService');
 const { buatLatihanService } = require('./services/latihanService');
 const { buatVerifikasiGoogle } = require('./services/googleVerifier');
+const { buatPengirimEmail } = require('./services/pengirimEmail');
 const { buatAuthController } = require('./controllers/authController');
 const { buatLevelController } = require('./controllers/levelController');
 const { buatProfilController } = require('./controllers/profilController');
@@ -25,7 +26,7 @@ const { buatLatihanController } = require('./controllers/latihanController');
  * `db` adalah pg.Pool. Tanpa db hanya /kesehatan yang aktif. `jam` menimpa waktu server di test
  * (hari untuk streak dan target harian).
  */
-function buatApp({ db, config: timpa = {}, verifikasiGoogle, jam } = {}) {
+function buatApp({ db, config: timpa = {}, verifikasiGoogle, kirimEmail, jam } = {}) {
   const config = { ...bawaan, ...timpa };
   const app = express();
   app.disable('x-powered-by');
@@ -44,6 +45,7 @@ function buatApp({ db, config: timpa = {}, verifikasiGoogle, jam } = {}) {
       config,
       tokenService,
       verifikasiGoogle: verifikasiGoogle ?? buatVerifikasiGoogle(config.googleClientId),
+      kirimEmail: kirimEmail === undefined ? buatPengirimEmail(config) : kirimEmail,
     });
     const gamifikasi = buatGamifikasiService({ db, jam });
     const levelController = buatLevelController({
