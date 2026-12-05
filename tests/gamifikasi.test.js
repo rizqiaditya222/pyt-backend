@@ -249,6 +249,19 @@ describe('gamifikasi lewat API', () => {
     expect(p.targetHarian.xpHariIni).toBe(25);
   });
 
+  it('PUT /profil/foto menyimpan salah satu dari empat foto, atau null', async () => {
+    const { token } = await penggunaBaru();
+    const atur = (fotoProfil) => request(app).put('/profil/foto').set('Authorization', `Bearer ${token}`).send({ fotoProfil });
+    expect((await ambil(token, '/profil')).body.fotoProfil).toBeNull();
+    const salah = await atur('naga');
+    expect(salah.status).toBe(400);
+    expect(salah.body.galat.kode).toBe('FOTO_TIDAK_VALID');
+    expect((await atur('mira')).body).toEqual({ fotoProfil: 'mira' });
+    expect((await ambil(token, '/profil')).body.fotoProfil).toBe('mira');
+    expect((await atur(null)).body).toEqual({ fotoProfil: null });
+    expect((await ambil(token, '/profil')).body.fotoProfil).toBeNull();
+  });
+
   it('PUT /profil/target hanya menerima 10, 20, 30, atau 50', async () => {
     const { token } = await penggunaBaru();
     const salah = await request(app).put('/profil/target').set('Authorization', `Bearer ${token}`).send({ targetHarian: 15 });

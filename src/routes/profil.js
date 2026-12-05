@@ -8,6 +8,7 @@ function ruteProfil({ controller, wajibMasuk }) {
   router.get('/', controller.profil);
   router.post('/makan', validasi(skema.makanApel), controller.beriMakan);
   router.put('/target', validasi(skema.targetHarian, skema.galatTargetHarian), controller.aturTarget);
+  router.put('/foto', validasi(skema.fotoProfil, skema.galatFotoProfil), controller.aturFoto);
   return router;
 }
 

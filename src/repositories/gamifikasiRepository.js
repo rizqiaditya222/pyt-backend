@@ -2,7 +2,7 @@ const { SUMBER } = require('../aturan/xp');
 
 async function pengguna(db, id) {
   const { rows } = await db.query(
-    'SELECT id, email, nama, dibuat_pada, zona_waktu, target_harian FROM pengguna WHERE id = $1',
+    'SELECT id, email, nama, foto_profil, dibuat_pada, zona_waktu, target_harian FROM pengguna WHERE id = $1',
     [id],
   );
   return rows[0] ?? null;
@@ -10,6 +10,10 @@ async function pengguna(db, id) {
 
 async function aturTarget(db, id, target) {
   await db.query('UPDATE pengguna SET target_harian = $2 WHERE id = $1', [id, target]);
+}
+
+async function aturFoto(db, id, foto) {
+  await db.query('UPDATE pengguna SET foto_profil = $2 WHERE id = $1', [id, foto]);
 }
 
 async function catatXp(db, { penggunaId, levelId = null, idKlien = null, waktu, tanggal, rincian }) {
@@ -187,6 +191,7 @@ async function penguasaan(db, penggunaId) {
 module.exports = {
   pengguna,
   aturTarget,
+  aturFoto,
   catatXp,
   catatBonusTarget,
   xpKiriman,

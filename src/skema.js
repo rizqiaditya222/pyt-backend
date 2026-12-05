@@ -110,6 +110,18 @@ const targetHarian = z.object({
   targetHarian: z.number().int().refine((n) => TARGET_PILIHAN.includes(n)),
 });
 
+/** Foto profil bawaan aplikasi (2026-12-06). */
+const FOTO_PROFIL = ['pyt', 'khai', 'mira', 'rin'];
+
+/** PUT /profil/foto. null = kembali ke lingkaran inisial. */
+const fotoProfil = z.object({
+  fotoProfil: z.enum(FOTO_PROFIL).nullable(),
+});
+
+const galatFotoProfil = {
+  fotoProfil: { kode: 'FOTO_TIDAK_VALID', pesan: `Foto profil hanya bisa ${FOTO_PROFIL.join(', ')}.` },
+};
+
 /** POST /profil/makan (2026-12-05). Biasanya satu apel per seretan. */
 const makanApel = z.object({
   idKlien: z.uuid(),
@@ -122,5 +134,5 @@ const galatTargetHarian = {
 
 module.exports = {
   masukEmail, galatMasukEmail, daftar, galatDaftar, lupaSandi, aturUlangSandi, galatAturUlangSandi, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
-  hasilReview, hasilTantangan, saringReview, makanApel,
+  hasilReview, hasilTantangan, saringReview, makanApel, fotoProfil, galatFotoProfil, FOTO_PROFIL,
 };

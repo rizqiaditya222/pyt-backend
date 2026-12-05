@@ -267,6 +267,7 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
     const b = await penggunaBaru('budi');
     // Akun lama tanpa nama: nama tampilan dari bagian lokal email.
     await uji.db.query('UPDATE pengguna SET nama = NULL WHERE id = $1', [b.id]);
+    await uji.db.query("UPDATE pengguna SET foto_profil = 'rin' WHERE id = $1", [a.id]);
     await kirim(a.token, '/level/L01/hasil', sesi('L01', '2026-12-04T03:00:00Z'));
     const res = await ambil(b.token, '/peringkat');
     expect(res.status).toBe(200);
@@ -276,7 +277,8 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
     const posBudi = urut.findIndex((p) => p.kamu);
     expect(posAyu).toBeGreaterThanOrEqual(0);
     expect(posAyu).toBeLessThan(posBudi);
-    expect(urut[posBudi]).toMatchObject({ nama: 'Budi', xp: 0, kamu: true });
+    expect(urut[posBudi]).toMatchObject({ nama: 'Budi', fotoProfil: null, xp: 0, kamu: true });
+    expect(urut[posAyu].fotoProfil).toBe('rin');
     expect(urut.map((p) => p.peringkat)).toEqual(urut.map((_, i) => i + 1));
     expect(JSON.stringify(res.body)).not.toContain('@');
   });

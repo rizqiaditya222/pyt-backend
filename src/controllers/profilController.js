@@ -2,6 +2,7 @@ function buatProfilController(gamifikasi) {
   return {
     profil: async (req, res) => res.json(await gamifikasi.profil(req.pengguna.id)),
     aturTarget: async (req, res) => res.json(await gamifikasi.aturTarget(req.pengguna.id, req.body.targetHarian)),
+    aturFoto: async (req, res) => res.json(await gamifikasi.aturFoto(req.pengguna.id, req.body.fotoProfil)),
     beriMakan: async (req, res) => res.json(await gamifikasi.beriMakan(req.pengguna.id, req.body)),
     lencana: async (req, res) => res.json(await gamifikasi.lencana(req.pengguna.id)),
   };
