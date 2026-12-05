@@ -2,7 +2,7 @@
 # Deploy API Pyt ke pyt-server (/srv/pyt/app) dengan Docker Compose.
 # Yang dikirim adalah isi commit (HEAD), bukan berkas yang belum di-commit:
 #   - repo backend (folder ini)
-#   - data/spec dan data/generated dari repo pyt-android (folder induk)
+#   - data/spec, data/generated, dan data/kamus dari repo pyt-android (folder induk)
 # Prasyarat sekali jalan: /srv/pyt/app/.env sudah dibuat dengan deploy/buat-env.sh.
 #
 # Pemakaian (dari backend/): scripts/deploy.sh
@@ -25,7 +25,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/sumber"
 git -C "$backend" archive HEAD | tar -x -C "$tmp/sumber"
-git -C "$root" archive HEAD data/spec data/generated | tar -x -C "$tmp/sumber"
+git -C "$root" archive HEAD data/spec data/generated data/kamus | tar -x -C "$tmp/sumber"
 cp "$backend/deploy/compose.yml" "$tmp/compose.yml"
 
 echo "Versi: backend $(git -C "$backend" rev-parse --short HEAD), data $(git -C "$root" rev-parse --short HEAD)"

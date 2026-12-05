@@ -1,5 +1,5 @@
 # Image produksi API Pyt. Dibangun oleh scripts/deploy.sh di pyt-server.
-# Konteks build berisi isi repo backend ditambah data/spec dan data/generated dari repo pyt-android.
+# Konteks build berisi isi repo backend ditambah data/spec, data/generated, dan data/kamus dari repo pyt-android.
 FROM node:22-bookworm-slim AS dependensi
 WORKDIR /app
 COPY package.json package-lock.json ./
