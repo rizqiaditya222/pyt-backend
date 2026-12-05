@@ -53,6 +53,37 @@ const hasil = z.object({
     .default([]),
 });
 
+const jawabanSesi = z
+  .array(
+    z.object({
+      soalId: z.string().min(1).max(64),
+      jawaban: z.string().max(4000),
+      benar: z.boolean(),
+      waktu: z.iso.datetime({ offset: true }),
+      durasiMs: z.number().int().min(0).max(86_400_000),
+    }),
+  )
+  .min(1)
+  .max(200);
+
+/** POST /review/hasil (M12). Soal salah diulang sampai benar, jadi satu soal bisa muncul beberapa kali. */
+const hasilReview = z.object({ idKlien: z.uuid(), zonaWaktu, jawabanSoal: jawabanSesi });
+
+/** POST /tantangan/hasil (M12). `tanggal` = tanggal tantangan dari GET /tantangan. */
+const hasilTantangan = z.object({
+  idKlien: z.uuid(),
+  zonaWaktu,
+  tanggal: z.iso.date(),
+  jawabanSoal: jawabanSesi,
+  petunjukDipakai: z.number().int().min(0).max(100),
+});
+
+/** Query GET /review: saring ke satu bab atau satu konsep (latih per konsep, kartu Kamus). */
+const saringReview = z.object({
+  bab: z.coerce.number().int().min(1).max(20).optional(),
+  konsep: z.string().min(1).max(64).optional(),
+});
+
 const targetHarian = z.object({
   targetHarian: z.number().int().refine((n) => TARGET_PILIHAN.includes(n)),
 });
@@ -63,4 +94,5 @@ const galatTargetHarian = {
 
 module.exports = {
   masukEmail, galatMasukEmail, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
+  hasilReview, hasilTantangan, saringReview,
 };

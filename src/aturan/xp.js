@@ -27,6 +27,9 @@ const SUMBER = {
   COMBO: 'COMBO',
   ULANG_LEVEL: 'ULANG_LEVEL',
   TARGET_HARIAN: 'TARGET_HARIAN',
+  REVIEW: 'REVIEW',
+  TANTANGAN: 'TANTANGAN',
+  TANTANGAN_TANPA_PETUNJUK: 'TANTANGAN_TANPA_PETUNJUK',
 };
 
 /** Urut menurut waktu, lalu urutan dalam kiriman. */
@@ -94,4 +97,23 @@ function hitungXpLevel({ idSoalLatihan, idPuzzle, kiriman, sudahSelesai }) {
   return { rincian, tanpaSalah };
 }
 
-module.exports = { XP, SUMBER, TARGET_PILIHAN, TARGET_BAWAAN, hitungXpLevel, bonusCombo, jawabanPertama };
+/** XP sesi Review: diberikan bila setiap soal sesi akhirnya dijawab benar (soal salah diulang, K20). */
+function hitungXpReview({ lengkap }) {
+  return lengkap ? [{ sumber: SUMBER.REVIEW, jumlah: XP.REVIEW }] : [];
+}
+
+/**
+ * XP Tantangan Harian: sekali per tanggal, saat kelima soal selesai. Bonus bila tidak membuka petunjuk
+ * ("bonus ganda", mockup 09).
+ */
+function hitungXpTantangan({ lengkap, sudahSelesai, petunjukDipakai }) {
+  if (!lengkap || sudahSelesai) return [];
+  return [
+    { sumber: SUMBER.TANTANGAN, jumlah: XP.TANTANGAN },
+    ...(petunjukDipakai === 0 ? [{ sumber: SUMBER.TANTANGAN_TANPA_PETUNJUK, jumlah: XP.TANTANGAN_TANPA_PETUNJUK }] : []),
+  ];
+}
+
+module.exports = {
+  XP, SUMBER, TARGET_PILIHAN, TARGET_BAWAAN, hitungXpLevel, bonusCombo, jawabanPertama, hitungXpReview, hitungXpTantangan,
+};

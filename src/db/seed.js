@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { transaksi } = require('./pool');
 const { BAB, LEVEL } = require('./katalog');
+const { KONSEP } = require('../aturan/latihan');
 
 function bacaJson(berkas) {
   const teks = fs.readFileSync(berkas, 'utf8');
@@ -80,11 +81,32 @@ function bacaData(dataDir) {
 }
 
 /**
+ * Kartu Kamus dari data/kamus/<konsep>.json (docs/08 M12), urut daftar konsep. Isi dan contoh kode
+ * diperiksa tools/verifikasi_soal; di sini hanya bentuk dan levelnya.
+ */
+function bacaKamus(dataDir) {
+  const folder = path.join(dataDir, 'kamus');
+  if (!fs.existsSync(folder)) return [];
+  const levelAda = new Set(LEVEL.map((l) => l.id));
+  return fs.readdirSync(folder).filter((f) => f.endsWith('.json')).map((nama) => {
+    const { isi } = bacaJson(path.join(folder, nama));
+    const urutan = KONSEP.indexOf(isi.konsep);
+    if (urutan === -1 || nama !== `${isi.konsep}.json`) throw new Error(`kamus/${nama}: konsep ${isi.konsep} tidak dikenal.`);
+    if (!levelAda.has(isi.level)) throw new Error(`kamus/${nama}: level ${isi.level} tidak ada di katalog.`);
+    for (const f of ['judul', 'ringkas', 'penjelasan', 'contoh', 'ingat']) {
+      if (typeof isi[f] !== 'string' || !isi[f].trim()) throw new Error(`kamus/${nama}: ${f} kosong.`);
+    }
+    return { konsep: isi.konsep, urutan, level: isi.level, isi };
+  }).sort((a, b) => a.urutan - b.urutan);
+}
+
+/**
  * Meng-upsert katalog bab dan level, lalu spesifikasi dan jejak setiap level di data/spec
  * (docs/06). Level yang belum punya data tetap ada dengan spesifikasi NULL.
  */
 async function seed(pool, dataDir) {
   const data = bacaData(dataDir);
+  const kamus = bacaKamus(dataDir);
   await transaksi(pool, async (client) => {
     for (const b of BAB) {
       await client.query(
@@ -110,8 +132,16 @@ async function seed(pool, dataDir) {
         [d.id, JSON.stringify(d.jejak), d.versi],
       );
     }
+    await client.query('DELETE FROM kamus WHERE NOT (konsep = ANY($1::text[]))', [kamus.map((k) => k.konsep)]);
+    for (const k of kamus) {
+      await client.query(
+        `INSERT INTO kamus (konsep, urutan, level_id, isi) VALUES ($1, $2, $3, $4::jsonb)
+         ON CONFLICT (konsep) DO UPDATE SET urutan = EXCLUDED.urutan, level_id = EXCLUDED.level_id, isi = EXCLUDED.isi`,
+        [k.konsep, k.urutan, k.level, JSON.stringify(k.isi)],
+      );
+    }
   });
   return data.map((d) => d.ringkas);
 }
 
-module.exports = { seed, bacaData };
+module.exports = { seed, bacaData, bacaKamus };

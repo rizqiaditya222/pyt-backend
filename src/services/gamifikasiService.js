@@ -37,13 +37,41 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
   }
 
   /**
+   * Mencatat rincian XP satu kiriman, bonus target harian, dan lencana baru, lalu meringkasnya.
+   * `waktu` = saat kiriman dimainkan. Dipakai hasil level, Review, dan Tantangan Harian.
+   */
+  async function catatXpKiriman(client, { p, levelId = null, idKlien, waktu, rincian, tanpaSalah = false }) {
+    const tanggal = tanggalLokal(waktu, p.zona_waktu);
+    await repo.catatXp(client, { penggunaId: p.id, levelId, idKlien, waktu, tanggal, rincian });
+
+    // Bonus target dihitung pada hari jawaban dimainkan, sekali per hari.
+    let targetTercapai = false;
+    if (rincian.length > 0 && (await repo.xpTanggal(client, p.id, tanggal)) >= p.target_harian) {
+      targetTercapai = await repo.catatBonusTarget(client, {
+        penggunaId: p.id, idKlien, waktu, tanggal, jumlah: XP.TARGET_HARIAN,
+      });
+    }
+
+    const keadaan = await streakDan(client, p);
+    const fakta = await faktaLencana(client, p.id, keadaan.streak.terbaik, tanpaSalah);
+    const terpenuhi = nilaiLencana(fakta).filter((l) => l.terpenuhi).map((l) => l.kode);
+    const lencanaBaru = await repo.beriLencana(client, { penggunaId: p.id, idKlien, kode: terpenuhi });
+
+    return ringkas(await repo.xpKiriman(client, idKlien), keadaan, targetTercapai, lencanaBaru);
+  }
+
+  /** Zona waktu terbaru dari kiriman (K16), lalu baris pengguna. */
+  async function penggunaKiriman(client, penggunaId, zonaWaktu) {
+    if (zonaSah(zonaWaktu)) await penggunaRepository.aturZona(client, penggunaId, zonaWaktu);
+    return repo.pengguna(client, penggunaId);
+  }
+
+  /**
    * Dipanggil di dalam transaksi hasil level, sesudah progres diperbarui.
    * `sudahSelesai` = level sudah SELESAI sebelum kiriman ini (aturan mengulang level).
    */
   async function catatHasilLevel(client, { penggunaId, level, kiriman, sudahSelesai }) {
-    if (zonaSah(kiriman.zonaWaktu)) await penggunaRepository.aturZona(client, penggunaId, kiriman.zonaWaktu);
-    const p = await repo.pengguna(client, penggunaId);
-
+    const p = await penggunaKiriman(client, penggunaId, kiriman.zonaWaktu);
     const soal = level.spesifikasi.soal ?? [];
     const { rincian, tanpaSalah } = hitungXpLevel({
       idSoalLatihan: soal.filter((s) => s.jenis !== 'misi').map((s) => s.id),
@@ -51,24 +79,21 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
       kiriman,
       sudahSelesai,
     });
-    const waktu = waktuKiriman(kiriman, jam());
-    const tanggal = tanggalLokal(waktu, p.zona_waktu);
-    await repo.catatXp(client, { penggunaId, levelId: level.id, idKlien: kiriman.idKlien, waktu, tanggal, rincian });
+    return catatXpKiriman(client, {
+      p, levelId: level.id, idKlien: kiriman.idKlien, waktu: waktuKiriman(kiriman, jam()), rincian, tanpaSalah,
+    });
+  }
 
-    // Bonus target dihitung pada hari jawaban dimainkan, sekali per hari.
-    let targetTercapai = false;
-    if (rincian.length > 0 && (await repo.xpTanggal(client, penggunaId, tanggal)) >= p.target_harian) {
-      targetTercapai = await repo.catatBonusTarget(client, {
-        penggunaId, idKlien: kiriman.idKlien, waktu, tanggal, jumlah: XP.TARGET_HARIAN,
-      });
-    }
+  /** XP sesi Review atau Tantangan Harian (di dalam transaksi kirimannya). */
+  async function catatHasilSesi(client, { p, kiriman, rincian }) {
+    return catatXpKiriman(client, {
+      p, idKlien: kiriman.idKlien, waktu: waktuKiriman({ percobaan: [], ...kiriman }, jam()), rincian,
+    });
+  }
 
-    const keadaan = await streakDan(client, p);
-    const fakta = await faktaLencana(client, penggunaId, keadaan.streak.terbaik, tanpaSalah);
-    const terpenuhi = nilaiLencana(fakta).filter((l) => l.terpenuhi).map((l) => l.kode);
-    const lencanaBaru = await repo.beriLencana(client, { penggunaId, idKlien: kiriman.idKlien, kode: terpenuhi });
-
-    return ringkas(await repo.xpKiriman(client, kiriman.idKlien), keadaan, targetTercapai, lencanaBaru);
+  /** Tanggal lokal pengguna sekarang. */
+  function hariIni(p) {
+    return tanggalLokal(jam(), p.zona_waktu);
   }
 
   /** Respons ulang untuk kiriman duplikat: XP dan lencana yang dulu diberikan, keadaan terkini. */
@@ -147,7 +172,9 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
     });
   }
 
-  return { catatHasilLevel, hasilKirimanLama, profil, aturTarget, lencana };
+  return {
+    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, lencana,
+  };
 }
 
 module.exports = { buatGamifikasiService, waktuKiriman };
