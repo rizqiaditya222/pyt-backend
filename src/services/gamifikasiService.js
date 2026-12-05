@@ -1,7 +1,8 @@
 const { transaksi } = require('../db/pool');
 const repo = require('../repositories/gamifikasiRepository');
 const penggunaRepository = require('../repositories/penggunaRepository');
-const { XP, SUMBER, hitungXpLevel } = require('../aturan/xp');
+const { XP, SUMBER, hitungXpLevel, hitungApel, apelBaru } = require('../aturan/xp');
+const { GalatApi } = require('../middleware/galat');
 const { zonaSah, tanggalLokal, geserHari, hitungStreak } = require('../aturan/hari');
 const { LENCANA, nilaiLencana } = require('../aturan/lencana');
 
@@ -57,7 +58,7 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
     const terpenuhi = nilaiLencana(fakta).filter((l) => l.terpenuhi).map((l) => l.kode);
     const lencanaBaru = await repo.beriLencana(client, { penggunaId: p.id, idKlien, kode: terpenuhi });
 
-    return ringkas(await repo.xpKiriman(client, idKlien), keadaan, targetTercapai, lencanaBaru);
+    return ringkas(await repo.xpKiriman(client, idKlien), keadaan, targetTercapai, lencanaBaru, await keadaanApel(client, p.id));
   }
 
   /** Zona waktu terbaru dari kiriman (K16), lalu baris pengguna. */
@@ -105,12 +106,24 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
       await streakDan(client, p),
       xp.some((r) => r.sumber === SUMBER.TARGET_HARIAN),
       await repo.lencanaKiriman(client, idKlien),
+      await keadaanApel(client, penggunaId),
     );
   }
 
-  function ringkas(rincian, { streak, targetHarian }, targetTercapai, lencanaBaru) {
+  /** Poin belajar total (xp_log) dan apel pengguna. */
+  async function keadaanApel(client, penggunaId) {
+    const poin = await repo.totalXp(client, penggunaId);
+    return { poin, ...hitungApel(poin, await repo.apelDimakan(client, penggunaId)) };
+  }
+
+  function ringkas(rincian, { streak, targetHarian }, targetTercapai, lencanaBaru, apel) {
+    const xpDidapat = rincian.reduce((s, r) => s + r.jumlah, 0);
     return {
-      xpDidapat: rincian.reduce((s, r) => s + r.jumlah, 0),
+      xpDidapat,
+      // Poin kiriman ini menjadi apel (2026-12-05). Untuk kiriman duplikat dihitung dari poin terkini.
+      apelDidapat: apelBaru(apel.poin - xpDidapat, apel.poin),
+      apel: apel.apel,
+      poinApel: apel.poinApel,
       rincianXp: rincian,
       streak,
       targetHarian,
@@ -125,11 +138,17 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
       const { streak, hariIni, targetHarian } = await streakDan(client, p);
       const dari = geserHari(hariIni, -6);
       const perTanggal = await repo.xpPerTanggal(client, penggunaId, dari, hariIni);
+      const apel = await keadaanApel(client, penggunaId);
       return {
         email: p.email,
         nama: p.nama,
         bergabung: p.dibuat_pada,
-        totalXp: await repo.totalXp(client, penggunaId),
+        // XP = apel yang sudah dimakan Pyt (2026-12-05). Poin belajar ada di `poin`.
+        totalXp: apel.apelDimakan * XP.PER_APEL,
+        poin: apel.poin,
+        apel: apel.apel,
+        apelDimakan: apel.apelDimakan,
+        poinApel: apel.poinApel,
         streak,
         targetHarian,
         zonaWaktu: p.zona_waktu,
@@ -144,6 +163,36 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
           konsep: r.konsep,
           persen: r.jumlah === 0 ? null : Math.round((r.benar * 100) / r.jumlah),
         })),
+      };
+    });
+  }
+
+  /**
+   * Memberi makan Pyt [jumlah] apel. Idempoten per [idKlien]: kiriman ulang menjawab keadaan terkini
+   * tanpa memakan apel lagi.
+   */
+  async function beriMakan(penggunaId, { idKlien, jumlah }) {
+    return transaksi(db, async (client) => {
+      await repo.kunciPengguna(client, penggunaId);
+      const lama = await repo.makanKiriman(client, idKlien);
+      if (lama && lama.pengguna_id !== penggunaId) {
+        throw new GalatApi(409, 'ID_KLIEN_DIPAKAI', 'Permintaan ini sudah dipakai akun lain.');
+      }
+      let dimakan = 0;
+      if (!lama) {
+        const sebelum = await keadaanApel(client, penggunaId);
+        if (sebelum.apel < jumlah) throw new GalatApi(409, 'APEL_KURANG', 'Apelmu belum cukup. Selesaikan level dulu, ya.');
+        await repo.catatMakan(client, { penggunaId, idKlien, jumlah });
+        dimakan = jumlah;
+      }
+      const sesudah = await keadaanApel(client, penggunaId);
+      return {
+        xpDidapat: (lama ? lama.jumlah : dimakan) * XP.PER_APEL,
+        duplikat: Boolean(lama),
+        totalXp: sesudah.apelDimakan * XP.PER_APEL,
+        apel: sesudah.apel,
+        apelDimakan: sesudah.apelDimakan,
+        poinApel: sesudah.poinApel,
       };
     });
   }
@@ -174,7 +223,7 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
   }
 
   return {
-    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, lencana,
+    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, lencana, beriMakan,
   };
 }
 

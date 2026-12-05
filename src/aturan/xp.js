@@ -14,7 +14,19 @@ const XP = {
   TANTANGAN: 10, // M12
   TANTANGAN_TANPA_PETUNJUK: 10, // M12
   TARGET_HARIAN: 10, // sekali sehari, saat XP hari itu mencapai target
+  PER_APEL: 10, // 2026-12-05: setiap 10 poin belajar menjadi 1 apel; 1 apel dimakan Pyt = 10 XP
 };
+
+/** Apel dari poin belajar: dimiliki = terkumpul - dimakan, [poinApel] = progres ke apel berikutnya. */
+function hitungApel(poin, dimakan) {
+  const terkumpul = Math.floor(poin / XP.PER_APEL);
+  return { apel: Math.max(0, terkumpul - dimakan), apelDimakan: dimakan, poinApel: poin % XP.PER_APEL };
+}
+
+/** Apel baru yang didapat ketika poin naik dari [sebelum] ke [sesudah]. */
+function apelBaru(sebelum, sesudah) {
+  return Math.floor(sesudah / XP.PER_APEL) - Math.floor(Math.max(0, sebelum) / XP.PER_APEL);
+}
 
 /** Pilihan target harian (Onboarding: Santai 10, Biasa 20, Serius 30, Intens 50). */
 const TARGET_PILIHAN = [10, 20, 30, 50];
@@ -115,5 +127,5 @@ function hitungXpTantangan({ lengkap, sudahSelesai, petunjukDipakai }) {
 }
 
 module.exports = {
-  XP, SUMBER, TARGET_PILIHAN, TARGET_BAWAAN, hitungXpLevel, bonusCombo, jawabanPertama, hitungXpReview, hitungXpTantangan,
+  XP, SUMBER, TARGET_PILIHAN, TARGET_BAWAAN, hitungApel, apelBaru, hitungXpLevel, bonusCombo, jawabanPertama, hitungXpReview, hitungXpTantangan,
 };

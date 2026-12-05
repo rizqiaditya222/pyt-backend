@@ -110,11 +110,17 @@ const targetHarian = z.object({
   targetHarian: z.number().int().refine((n) => TARGET_PILIHAN.includes(n)),
 });
 
+/** POST /profil/makan (2026-12-05). Biasanya satu apel per seretan. */
+const makanApel = z.object({
+  idKlien: z.uuid(),
+  jumlah: z.number().int().min(1).max(10).default(1),
+});
+
 const galatTargetHarian = {
   targetHarian: { kode: 'TARGET_TIDAK_VALID', pesan: `Target harian hanya bisa ${TARGET_PILIHAN.join(', ')} XP.` },
 };
 
 module.exports = {
   masukEmail, galatMasukEmail, daftar, galatDaftar, lupaSandi, aturUlangSandi, galatAturUlangSandi, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
-  hasilReview, hasilTantangan, saringReview,
+  hasilReview, hasilTantangan, saringReview, makanApel,
 };

@@ -85,6 +85,34 @@ async function pernahTanpaSalah(db, penggunaId) {
   return rows[0].ada;
 }
 
+/** Jumlah apel yang sudah dimakan Pyt. */
+async function apelDimakan(db, penggunaId) {
+  const { rows } = await db.query(
+    'SELECT COALESCE(SUM(jumlah), 0)::int AS jumlah FROM makan_apel WHERE pengguna_id = $1',
+    [penggunaId],
+  );
+  return rows[0].jumlah;
+}
+
+/** Mengembalikan true bila baru dicatat (false: id_klien sudah pernah dipakai). */
+async function catatMakan(db, { penggunaId, idKlien, jumlah }) {
+  const { rowCount } = await db.query(
+    'INSERT INTO makan_apel (pengguna_id, id_klien, jumlah) VALUES ($1, $2, $3) ON CONFLICT (id_klien) DO NOTHING',
+    [penggunaId, idKlien, jumlah],
+  );
+  return rowCount === 1;
+}
+
+async function makanKiriman(db, idKlien) {
+  const { rows } = await db.query('SELECT pengguna_id, jumlah FROM makan_apel WHERE id_klien = $1', [idKlien]);
+  return rows[0] ?? null;
+}
+
+/** Mengunci baris pengguna agar dua permintaan makan tidak memakai apel yang sama. */
+async function kunciPengguna(db, penggunaId) {
+  await db.query('SELECT 1 FROM pengguna WHERE id = $1 FOR UPDATE', [penggunaId]);
+}
+
 async function levelSelesai(db, penggunaId) {
   const { rows } = await db.query(
     "SELECT level_id FROM progres_level WHERE pengguna_id = $1 AND status = 'SELESAI'",
@@ -167,6 +195,10 @@ module.exports = {
   xpPerTanggal,
   tanggalBerXp,
   pernahTanpaSalah,
+  apelDimakan,
+  catatMakan,
+  makanKiriman,
+  kunciPengguna,
   levelSelesai,
   levelPerBab,
   lencana,

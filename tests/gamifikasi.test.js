@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const request = require('supertest');
 const { siapkanDb, buatAppUji, DATA_DIR } = require('./bantu/db');
 const { seed } = require('../src/db/seed');
-const { XP, hitungXpLevel, bonusCombo } = require('../src/aturan/xp');
+const { XP, hitungXpLevel, bonusCombo, hitungApel, apelBaru } = require('../src/aturan/xp');
 const { tanggalLokal, hitungStreak } = require('../src/aturan/hari');
 const { nilaiLencana } = require('../src/aturan/lencana');
 
@@ -44,6 +44,14 @@ describe('aturan XP, hari, dan lencana (tanpa basis data)', () => {
     const r = hitungXpLevel({ ...dasar, kiriman: sesi('L01', '2026-12-04T03:00:00Z', { misiSalahDulu: true }), sudahSelesai: false });
     expect(r.tanpaSalah).toBe(false);
     expect(r.rincian.find((x) => x.sumber === 'TANPA_SALAH')).toBeUndefined();
+  });
+
+  it('apel: 10 poin = 1 apel, sisa poin menjadi progres apel berikutnya', () => {
+    expect(hitungApel(35, 1)).toEqual({ apel: 2, apelDimakan: 1, poinApel: 5 });
+    expect(hitungApel(9, 0)).toEqual({ apel: 0, apelDimakan: 0, poinApel: 9 });
+    expect(apelBaru(8, 13)).toBe(1);
+    expect(apelBaru(0, 35)).toBe(3);
+    expect(apelBaru(21, 25)).toBe(0);
   });
 
   it('combo paling banyak +5', () => {
@@ -118,6 +126,8 @@ describe('gamifikasi lewat API', () => {
       { sumber: 'TARGET_HARIAN', jumlah: 10 },
     ]);
     expect(res.body.xpDidapat).toBe(35);
+    // 35 poin = 3 apel, sisa 5 poin menuju apel berikutnya.
+    expect(res.body).toMatchObject({ apelDidapat: 3, apel: 3, poinApel: 5 });
     expect(res.body.targetTercapai).toBe(true);
     expect(res.body.targetHarian).toEqual({ target: 20, xpHariIni: 25, tercapai: true });
     expect(res.body.streak).toEqual({ sekarang: 1, terbaik: 1 });
@@ -202,8 +212,9 @@ describe('gamifikasi lewat API', () => {
     const res = await ambil(token, '/profil');
     expect(res.status).toBe(200);
     const p = res.body;
-    // Latihan 4 + misi 10 + combo (S5 S6 S1 S2 misi setelah S3 S4 S5: 4) = 18, belum capai target 20.
-    expect(p.totalXp).toBe(18);
+    // Latihan 4 + misi 10 + combo (S5 S6 S1 S2 misi setelah S3 S4 S5: 4) = 18 poin, belum capai target 20.
+    // XP baru bertambah setelah apel dimakan Pyt.
+    expect(p).toMatchObject({ totalXp: 0, poin: 18, apel: 1, apelDimakan: 0, poinApel: 8 });
     expect(p.email).toMatch(/@contoh\.id$/);
     expect(Date.parse(p.bergabung)).not.toBeNaN();
     expect(p.levelSelesai).toBe(1);
@@ -214,6 +225,28 @@ describe('gamifikasi lewat API', () => {
     expect(p.xp7Hari.at(-2)).toEqual({ tanggal: '2026-12-03', xp: 18 });
     expect(p.penguasaan[0]).toEqual({ bab: 1, konsep: expect.any(String), persen: Math.round((6 * 100) / 18) });
     expect(p.penguasaan).toHaveLength(4);
+  });
+
+  it('POST /profil/makan: apel dimakan menambah XP 10, idempoten, dan ditolak bila apel habis', async () => {
+    const { token } = await penggunaBaru();
+    await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z')); // 35 poin = 3 apel
+    const makan = (idKlien, jumlah) => request(app).post('/profil/makan').set('Authorization', `Bearer ${token}`)
+      .send(jumlah === undefined ? { idKlien } : { idKlien, jumlah });
+    const id1 = crypto.randomUUID();
+    const satu = await makan(id1);
+    expect(satu.status).toBe(200);
+    expect(satu.body).toEqual({ xpDidapat: 10, duplikat: false, totalXp: 10, apel: 2, apelDimakan: 1, poinApel: 5 });
+    const ulang = await makan(id1);
+    expect(ulang.body).toMatchObject({ duplikat: true, totalXp: 10, apel: 2 });
+    expect((await makan(crypto.randomUUID(), 2)).body).toMatchObject({ totalXp: 30, apel: 0, apelDimakan: 3 });
+    const habis = await makan(crypto.randomUUID());
+    expect(habis.status).toBe(409);
+    expect(habis.body.galat.kode).toBe('APEL_KURANG');
+    expect((await makan('bukan-uuid')).status).toBe(400);
+    const p = (await ambil(token, '/profil')).body;
+    expect(p).toMatchObject({ totalXp: 30, poin: 35, apel: 0, apelDimakan: 3 });
+    // Peringkat dan target harian tetap memakai poin belajar.
+    expect(p.targetHarian.xpHariIni).toBe(25);
   });
 
   it('PUT /profil/target hanya menerima 10, 20, 30, atau 50', async () => {
@@ -267,5 +300,6 @@ describe('gamifikasi lewat API', () => {
   it('endpoint profil dan lencana butuh masuk', async () => {
     expect((await request(app).get('/profil')).status).toBe(401);
     expect((await request(app).get('/lencana')).status).toBe(401);
+    expect((await request(app).post('/profil/makan').send({ idKlien: crypto.randomUUID() })).status).toBe(401);
   });
 });
