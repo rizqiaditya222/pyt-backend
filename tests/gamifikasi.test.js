@@ -80,13 +80,13 @@ describe('aturan XP, hari, dan lencana (tanpa basis data)', () => {
   });
 
   it('lencana bab butuh semua level bab selesai, reuni butuh bab 2-4', () => {
-    const levelPerBab = new Map([[1, ['L01', 'L02', 'L03']], [2, ['L04', 'L05', 'L06']], [3, ['L07', 'L08', 'L09']], [4, ['L10', 'L11', 'L12']]]);
+    const levelPerBab = new Map([[1, ['L01', 'L02', 'L05']], [2, ['L06', 'L07', 'L10']], [3, ['L11', 'L12', 'L15']], [4, ['L16', 'L17', 'L20']]]);
     const status = (selesai) => Object.fromEntries(
       nilaiLencana({ levelSelesai: new Set(selesai), levelPerBab, streakTerbaik: 3, pernahTanpaSalah: false })
         .map((l) => [l.kode, l.terpenuhi]),
     );
     expect(status(['L01', 'L02'])).toMatchObject({ baru_menetas: true, bab1: false, streak3: true, streak7: false, tanpa_cela: false });
-    expect(status(['L01', 'L02', 'L03', 'L04', 'L05', 'L06'])).toMatchObject({ bab1: true, bab2: true, reuni: false });
+    expect(status(['L01', 'L02', 'L05', 'L06', 'L07', 'L10'])).toMatchObject({ bab1: true, bab2: true, reuni: false });
   });
 });
 
@@ -170,17 +170,19 @@ describe('gamifikasi lewat API', () => {
     expect(rows.map((r) => r.kode)).toEqual(['baru_menetas', 'tanpa_cela']);
   });
 
-  it('lencana bab 1 terbuka setelah L03, dan GET /lencana memberi progres', async () => {
+  it('lencana bab 1 terbuka setelah L05, dan GET /lencana memberi progres', async () => {
     const { token } = await penggunaBaru();
     await kirim(token, 'L01', sesi('L01', '2026-12-04T01:00:00Z'));
     let daftar = (await ambil(token, '/lencana')).body.lencana;
     expect(daftar).toHaveLength(9);
-    expect(daftar.find((l) => l.kode === 'bab1')).toMatchObject({ terbuka: false, waktu: null, progres: { nilai: 1, target: 3 } });
-    await kirim(token, 'L02', sesi('L02', '2026-12-04T02:00:00Z'));
-    const res = await kirim(token, 'L03', sesi('L03', '2026-12-04T03:00:00Z'));
+    expect(daftar.find((l) => l.kode === 'bab1')).toMatchObject({ terbuka: false, waktu: null, progres: { nilai: 1, target: 5 } });
+    for (const [i, id] of ['L02', 'L03', 'L04'].entries()) {
+      await kirim(token, id, sesi(id, `2026-12-04T02:${String(i * 10).padStart(2, '0')}:00Z`));
+    }
+    const res = await kirim(token, 'L05', sesi('L05', '2026-12-04T03:00:00Z'));
     expect(res.body.lencanaBaru).toEqual([{ kode: 'bab1', nama: 'Penjaga Sarang' }]);
     daftar = (await ambil(token, '/lencana')).body.lencana;
-    expect(daftar.find((l) => l.kode === 'bab1')).toMatchObject({ terbuka: true, progres: { nilai: 3, target: 3 } });
+    expect(daftar.find((l) => l.kode === 'bab1')).toMatchObject({ terbuka: true, progres: { nilai: 5, target: 5 } });
     expect(daftar.find((l) => l.kode === 'reuni')).toMatchObject({ terbuka: false, progres: { nilai: 0, target: 3 } });
   });
 
@@ -223,7 +225,7 @@ describe('gamifikasi lewat API', () => {
     expect(p.xp7Hari).toHaveLength(7);
     expect(p.xp7Hari.at(-1)).toEqual({ tanggal: '2026-12-04', xp: 0 });
     expect(p.xp7Hari.at(-2)).toEqual({ tanggal: '2026-12-03', xp: 18 });
-    expect(p.penguasaan[0]).toEqual({ bab: 1, konsep: expect.any(String), persen: Math.round((6 * 100) / 18) });
+    expect(p.penguasaan[0]).toEqual({ bab: 1, konsep: expect.any(String), persen: Math.round((6 * 100) / 30) });
     expect(p.penguasaan).toHaveLength(4);
   });
 

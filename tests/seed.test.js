@@ -25,7 +25,7 @@ describe('seed', () => {
     );
     expect(rows.map((r) => r.id)).toEqual(id);
     const jumlah = await uji.db.query('SELECT (SELECT count(*) FROM bab)::int AS bab, (SELECT count(*) FROM level)::int AS level');
-    expect(jumlah.rows[0]).toEqual({ bab: 4, level: 12 });
+    expect(jumlah.rows[0]).toEqual({ bab: 4, level: 20 });
   });
 
   it('bisa dijalankan ulang tanpa menggandakan data', async () => {
@@ -68,9 +68,9 @@ describe('seed', () => {
       }
     };
 
-    it('L01-L08 masing-masing berisi 7 soal dan ikut tersimpan di spesifikasi', async () => {
+    it('L01-L20 masing-masing berisi 7 soal dan ikut tersimpan di spesifikasi', async () => {
       const ringkas = bacaData(DATA_DIR).map((d) => d.ringkas);
-      for (const id of ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L08']) {
+      for (const id of Array.from({ length: 20 }, (_, i) => `L${String(i + 1).padStart(2, '0')}`)) {
         expect(ringkas.find((l) => l.id === id)).toMatchObject({ soal: 7 });
       }
       await seed(uji.db, DATA_DIR);

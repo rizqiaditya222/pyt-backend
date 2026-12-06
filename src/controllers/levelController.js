@@ -1,7 +1,7 @@
 const zlib = require('node:zlib');
 
 function buatLevelController({ levelService, hasilService }) {
-  // Jejak L09–L12 berukuran megabita (K22): dikompres gzip sekali per versi, disimpan di memori.
+  // Jejak L15–L20 berukuran megabita (K22): dikompres gzip sekali per versi, disimpan di memori.
   const gzipPerLevel = new Map();
 
   function gzipJejak(id, versi, isi) {

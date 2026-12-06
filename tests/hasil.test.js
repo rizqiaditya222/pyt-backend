@@ -66,7 +66,7 @@ describe('POST /level/:id/hasil', () => {
     });
 
     const peta = await statusPeta(token);
-    expect(peta.level).toMatchObject({ L01: 'SELESAI', L02: 'TERBUKA', L03: 'TERKUNCI' });
+    expect(peta.level).toMatchObject({ L01: 'SELESAI', L02: 'TERBUKA', L05: 'TERKUNCI' });
     expect(peta.bab[0].levelSelesai).toBe(1);
 
     const { rows } = await uji.db.query(
@@ -142,7 +142,7 @@ describe('POST /level/:id/hasil', () => {
     const isi = kirimanBenar('L01');
     isi.percobaan[0].puzzleId = 'L02-P1';
     expect((await kirim(token, 'L01', isi)).status).toBe(422);
-    expect((await kirim(token, 'L13', kirimanBenar('L01'))).status).toBe(404);
+    expect((await kirim(token, 'L21', kirimanBenar('L01'))).status).toBe(404);
   });
 
   it('selesai: false hanya menyimpan percobaan', async () => {
@@ -178,7 +178,7 @@ describe('POST /level/:id/hasil', () => {
     expect(res.body).toMatchObject({ status: 'SELESAI', levelBerikutnya: { id: 'L02', status: 'SELESAI' } });
   });
 
-  it('semua level berurutan: L03 membuka L04 di bab berikutnya, level terakhir yang ada membuka "Segera"', async () => {
+  it('semua level berurutan: L05 membuka L06 di bab berikutnya, level terakhir yang ada membuka "Segera"', async () => {
     const { token } = await penggunaBaru();
     let terakhir;
     for (const id of LEVEL_ADA) {
@@ -187,14 +187,14 @@ describe('POST /level/:id/hasil', () => {
     }
     const peta = await statusPeta(token);
     for (const id of LEVEL_ADA) expect(peta.level[id]).toBe('SELESAI');
-    // Tiga level per bab; level yang ada selalu berurutan dari L01.
-    const selesaiPerBab = [1, 2, 3, 4].map((b) => LEVEL_ADA.filter((id) => Math.ceil(Number(id.slice(1)) / 3) === b).length);
+    // Lima level per bab (2026-12-06); level yang ada selalu berurutan dari L01.
+    const selesaiPerBab = [1, 2, 3, 4].map((b) => LEVEL_ADA.filter((id) => Math.ceil(Number(id.slice(1)) / 5) === b).length);
     expect(peta.bab.map((b) => b.levelSelesai)).toEqual(selesaiPerBab);
     const berikut = `L${String(LEVEL_ADA.length + 1).padStart(2, '0')}`;
-    if (LEVEL_ADA.length < 12) {
+    if (LEVEL_ADA.length < 20) {
       expect(peta.level[berikut]).toBe('TERBUKA');
     } else {
-      // Level 12 selesai: bab 4 tamat, tidak ada level berikutnya.
+      // Level 20 selesai: bab 4 tamat, tidak ada level berikutnya.
       expect(terakhir.body.levelBerikutnya).toBeNull();
     }
   });

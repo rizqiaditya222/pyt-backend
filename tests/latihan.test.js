@@ -9,7 +9,7 @@ const {
 } = require('../src/aturan/latihan');
 
 /** Katalog soal latihan dari data asli (sama dengan latihanRepository.katalogSoal). */
-const KATALOG = ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L08', 'L09', 'L10', 'L11', 'L12'].flatMap((id, i) => {
+const KATALOG = Array.from({ length: 20 }, (_, i) => `L${String(i + 1).padStart(2, '0')}`).flatMap((id, i) => {
   const s = spec(id);
   return s.soal.filter((q) => q.jenis !== 'misi').map((q) => ({
     soalId: q.id, levelId: id, levelUrutan: i + 1, bab: s.bab, konsep: q.konsep, jenis: q.jenis,
@@ -39,8 +39,8 @@ describe('aturan Review, Tantangan, dan Peringkat (tanpa basis data)', () => {
   });
 
   it('tanpa soal menunggu: konsep berakurasi terendah, lalu soal yang paling lama tidak muncul', () => {
-    // L04-S? berkonsep berbeda dari L01: buat satu konsep 50% (salah lalu benar di Review).
-    const lemah = soalLevel('L04')[0];
+    // L06-S? berkonsep berbeda dari L01: buat satu konsep 50% (salah lalu benar di Review).
+    const lemah = soalLevel('L06')[0];
     const riwayat = [
       r('L01-S1', true, 0), r('L01-S3', true, 1),
       r(lemah.id, false, 2), r(lemah.id, true, 3, 'REVIEW'),
@@ -51,8 +51,8 @@ describe('aturan Review, Tantangan, dan Peringkat (tanpa basis data)', () => {
   });
 
   it('saringan bab dan konsep', () => {
-    const riwayat = [...soalLevel('L01'), ...soalLevel('L04')].map((q, i) => r(q.id, true, i));
-    expect(pilihReview(riwayat, KATALOG, { bab: 2 }).every((s) => s.levelId === 'L04')).toBe(true);
+    const riwayat = [...soalLevel('L01'), ...soalLevel('L06')].map((q, i) => r(q.id, true, i));
+    expect(pilihReview(riwayat, KATALOG, { bab: 2 }).every((s) => s.levelId === 'L06')).toBe(true);
     const konsep = soalLevel('L01')[0].konsep;
     expect(pilihReview(riwayat, KATALOG, { konsep }).every((s) => KATALOG.find((k) => k.soalId === s.soalId).konsep === konsep)).toBe(true);
     expect(pilihReview([], KATALOG)).toEqual([]);
@@ -68,7 +68,7 @@ describe('aturan Review, Tantangan, dan Peringkat (tanpa basis data)', () => {
   });
 
   it('Tantangan: 5 soal berbeda dari level selesai, tetap untuk benih yang sama', () => {
-    const selesai = new Set(['L01', 'L02', 'L03']);
+    const selesai = new Set(['L01', 'L02', 'L05']);
     const a = pilihTantangan(KATALOG, selesai, 'u1|2026-12-04');
     expect(a).toHaveLength(5);
     expect(new Set(a.map((s) => s.soalId)).size).toBe(5);
@@ -78,12 +78,12 @@ describe('aturan Review, Tantangan, dan Peringkat (tanpa basis data)', () => {
   });
 
   it('Tantangan berbobot ke level terbaru', () => {
-    const selesai = new Set(['L01', 'L02', 'L03']);
-    const hitung = { L01: 0, L02: 0, L03: 0 };
+    const selesai = new Set(['L01', 'L02', 'L05']);
+    const hitung = { L01: 0, L02: 0, L05: 0 };
     for (let i = 0; i < 400; i += 1) {
       for (const s of pilihTantangan(KATALOG, selesai, `u|${i}`)) hitung[s.levelId] += 1;
     }
-    expect(hitung.L03).toBeGreaterThan(hitung.L02);
+    expect(hitung.L05).toBeGreaterThan(hitung.L02);
     expect(hitung.L02).toBeGreaterThan(hitung.L01);
   });
 

@@ -1,5 +1,5 @@
 /**
- * Katalog bab dan level (docs/01 §Cerita, docs/Alur 12 Level.md). Level tanpa berkas di
+ * Katalog bab dan level (docs/01 §Cerita, data/spec). Level tanpa berkas di
  * data/spec tetap muncul di peta dengan tersedia: false. Sama dengan KatalogLokalRepository
  * di aplikasi Android.
  */
@@ -10,13 +10,14 @@ const BAB = [
   { urutan: 4, judul: 'Tebing Angin', konsep: 'Perulangan while' },
 ];
 
-const LEVEL_PER_BAB = 3;
+// Perluasan 2026-12-06: 4 bab x 5 level. Sama dengan KatalogLokal di aplikasi Android.
+const LEVEL_PER_BAB = 5;
 
 const JUDUL = [
-  'Menetas', 'Suara Pertama', 'Salam',
-  'Jamur yang Menyala', 'Kiri atau Kanan', 'Tiga Jalan',
-  'Menyeberangi Batu', 'Batu Bernomor', 'Menghitung Pohon',
-  'Belajar Terbang', 'Tenaga Sayap', 'Rin di Tebing',
+  'Menetas', 'Suara Pertama', 'Hari Kedua', 'Nama Lengkap', 'Salam',
+  'Jamur yang Menyala', 'Kiri atau Kanan', 'Siap Melangkah', 'Semak Berduri', 'Tiga Jalan',
+  'Menyeberangi Batu', 'Batu Bernomor', 'Hitung Mundur', 'Kumpulkan Kerikil', 'Menghitung Pohon',
+  'Belajar Terbang', 'Tenaga Sayap', 'Hitung Kepakan', 'Seru di Langkan', 'Rin di Tebing',
 ];
 
 const LEVEL = JUDUL.map((judul, i) => ({
