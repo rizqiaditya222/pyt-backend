@@ -143,6 +143,7 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
         email: p.email,
         nama: p.nama,
         fotoProfil: p.foto_profil,
+        tutorialDilihat: p.tutorial_dilihat,
         bergabung: p.dibuat_pada,
         // XP = apel yang sudah dimakan Pyt (2026-12-05). Poin belajar ada di `poin`.
         totalXp: apel.apelDimakan * XP.PER_APEL,
@@ -208,6 +209,10 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
     return { fotoProfil: foto };
   }
 
+  async function tandaiTutorial(penggunaId, bagian) {
+    return { tutorialDilihat: await repo.tandaiTutorial(db, penggunaId, bagian) };
+  }
+
   async function lencana(penggunaId) {
     return transaksi(db, async (client) => {
       const p = await repo.pengguna(client, penggunaId);
@@ -229,7 +234,7 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
   }
 
   return {
-    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, aturFoto, lencana, beriMakan,
+    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, aturFoto, tandaiTutorial, lencana, beriMakan,
   };
 }
 

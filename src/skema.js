@@ -125,6 +125,18 @@ const galatFotoProfil = {
   fotoProfil: { kode: 'FOTO_TIDAK_VALID', pesan: `Foto profil hanya bisa ${FOTO_PROFIL.join(', ')}.` },
 };
 
+/** Tur tutorial sorotan (2026-12-06). */
+const BAGIAN_TUTORIAL = ['beranda', 'puzzle'];
+
+/** PUT /profil/tutorial: tandai satu tur sudah dilihat. */
+const tutorial = z.object({
+  bagian: z.enum(BAGIAN_TUTORIAL),
+});
+
+const galatTutorial = {
+  bagian: { kode: 'TUTORIAL_TIDAK_VALID', pesan: `Bagian tutorial hanya bisa ${BAGIAN_TUTORIAL.join(', ')}.` },
+};
+
 /** POST /profil/makan (2026-12-05). Biasanya satu apel per seretan. */
 const makanApel = z.object({
   idKlien: z.uuid(),
@@ -138,4 +150,5 @@ const galatTargetHarian = {
 module.exports = {
   masukEmail, galatMasukEmail, daftar, galatDaftar, lupaSandi, aturUlangSandi, galatAturUlangSandi, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
   hasilReview, hasilTantangan, saringReview, makanApel, fotoProfil, galatFotoProfil, FOTO_PROFIL,
+  tutorial, galatTutorial, BAGIAN_TUTORIAL,
 };

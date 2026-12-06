@@ -264,6 +264,20 @@ describe('gamifikasi lewat API', () => {
     expect((await ambil(token, '/profil')).body.fotoProfil).toBeNull();
   });
 
+  it('PUT /profil/tutorial menandai tur per akun tanpa duplikat', async () => {
+    const { token } = await penggunaBaru();
+    const tandai = (bagian) => request(app).put('/profil/tutorial').set('Authorization', `Bearer ${token}`).send({ bagian });
+    expect((await ambil(token, '/profil')).body.tutorialDilihat).toEqual([]);
+    const salah = await tandai('peta');
+    expect(salah.status).toBe(400);
+    expect(salah.body.galat.kode).toBe('TUTORIAL_TIDAK_VALID');
+    expect((await tandai('beranda')).body).toEqual({ tutorialDilihat: ['beranda'] });
+    expect((await tandai('beranda')).body).toEqual({ tutorialDilihat: ['beranda'] });
+    expect((await tandai('puzzle')).body).toEqual({ tutorialDilihat: ['beranda', 'puzzle'] });
+    expect((await ambil(token, '/profil')).body.tutorialDilihat).toEqual(['beranda', 'puzzle']);
+    expect((await request(app).put('/profil/tutorial').send({ bagian: 'beranda' })).status).toBe(401);
+  });
+
   it('PUT /profil/target hanya menerima 10, 20, 30, atau 50', async () => {
     const { token } = await penggunaBaru();
     const salah = await request(app).put('/profil/target').set('Authorization', `Bearer ${token}`).send({ targetHarian: 15 });

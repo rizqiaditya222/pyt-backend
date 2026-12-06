@@ -2,7 +2,7 @@ const { SUMBER } = require('../aturan/xp');
 
 async function pengguna(db, id) {
   const { rows } = await db.query(
-    'SELECT id, email, nama, foto_profil, dibuat_pada, zona_waktu, target_harian FROM pengguna WHERE id = $1',
+    'SELECT id, email, nama, foto_profil, tutorial_dilihat, dibuat_pada, zona_waktu, target_harian FROM pengguna WHERE id = $1',
     [id],
   );
   return rows[0] ?? null;
@@ -14,6 +14,19 @@ async function aturTarget(db, id, target) {
 
 async function aturFoto(db, id, foto) {
   await db.query('UPDATE pengguna SET foto_profil = $2 WHERE id = $1', [id, foto]);
+}
+
+/** Tambah `bagian` ke tutorial yang sudah dilihat (idempoten). Mengembalikan daftar terbaru. */
+async function tandaiTutorial(db, id, bagian) {
+  const { rows } = await db.query(
+    `UPDATE pengguna
+        SET tutorial_dilihat = CASE WHEN $2 = ANY(tutorial_dilihat) THEN tutorial_dilihat
+                                    ELSE array_append(tutorial_dilihat, $2) END
+      WHERE id = $1
+      RETURNING tutorial_dilihat`,
+    [id, bagian],
+  );
+  return rows[0]?.tutorial_dilihat ?? [];
 }
 
 async function catatXp(db, { penggunaId, levelId = null, idKlien = null, waktu, tanggal, rincian }) {
@@ -192,6 +205,7 @@ module.exports = {
   pengguna,
   aturTarget,
   aturFoto,
+  tandaiTutorial,
   catatXp,
   catatBonusTarget,
   xpKiriman,
