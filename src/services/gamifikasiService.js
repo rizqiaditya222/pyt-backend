@@ -25,7 +25,10 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
     const hariIni = tanggalLokal(jam(), p.zona_waktu);
     const streak = hitungStreak(await repo.tanggalBerXp(client, p.id), hariIni);
     const xpHariIni = await repo.xpTanggal(client, p.id, hariIni);
-    return { streak, hariIni, targetHarian: { target: p.target_harian, xpHariIni, tercapai: xpHariIni >= p.target_harian } };
+    const petiDibuka = await repo.bonusTargetAda(client, p.id, hariIni);
+    return {
+      streak, hariIni, targetHarian: { target: p.target_harian, xpHariIni, tercapai: xpHariIni >= p.target_harian, petiDibuka },
+    };
   }
 
   async function faktaLencana(client, penggunaId, streakTerbaik, tanpaSalahSekarang = false) {
@@ -45,13 +48,11 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
     const tanggal = tanggalLokal(waktu, p.zona_waktu);
     await repo.catatXp(client, { penggunaId: p.id, levelId, idKlien, waktu, tanggal, rincian });
 
-    // Bonus target dihitung pada hari jawaban dimainkan, sekali per hari.
-    let targetTercapai = false;
-    if (rincian.length > 0 && (await repo.xpTanggal(client, p.id, tanggal)) >= p.target_harian) {
-      targetTercapai = await repo.catatBonusTarget(client, {
-        penggunaId: p.id, idKlien, waktu, tanggal, jumlah: XP.TARGET_HARIAN,
-      });
-    }
+    // Target tercapai oleh kiriman ini (pada hari jawaban dimainkan). Bonusnya tidak lagi otomatis: pemain membuka
+    // peti lewat POST /profil/peti pada hari yang sama (keputusan pemilik proyek 2026-12-07).
+    const xpSesudah = await repo.xpTanggal(client, p.id, tanggal);
+    const xpKiriman = rincian.reduce((s, r) => s + r.jumlah, 0);
+    const targetTercapai = rincian.length > 0 && xpSesudah >= p.target_harian && xpSesudah - xpKiriman < p.target_harian;
 
     const keadaan = await streakDan(client, p);
     const fakta = await faktaLencana(client, p.id, keadaan.streak.terbaik, tanpaSalah);
@@ -101,10 +102,13 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
   async function hasilKirimanLama(client, penggunaId, idKlien) {
     const p = await repo.pengguna(client, penggunaId);
     const xp = await repo.xpKiriman(client, idKlien);
+    // Kiriman lama (sebelum 2026-12-07) membawa bonus target sendiri; kiriman baru dihitung ulang dari xp_log.
+    const { sebelum, jumlah } = await repo.xpSebelumKiriman(client, penggunaId, idKlien);
+    const tercapai = jumlah > 0 && sebelum < p.target_harian && sebelum + jumlah >= p.target_harian;
     return ringkas(
       xp,
       await streakDan(client, p),
-      xp.some((r) => r.sumber === SUMBER.TARGET_HARIAN),
+      tercapai || xp.some((r) => r.sumber === SUMBER.TARGET_HARIAN),
       await repo.lencanaKiriman(client, idKlien),
       await keadaanApel(client, penggunaId),
     );
@@ -199,6 +203,35 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
     });
   }
 
+  /**
+   * Buka peti target harian hari ini: bonus TARGET_HARIAN dicatat sekali per hari, hanya bila target hari ini sudah
+   * tercapai. Peti yang tidak dibuka sampai tengah malam hangus. Membuka ulang menjawab keadaan yang sama (`baru` false).
+   */
+  async function bukaPeti(penggunaId) {
+    return transaksi(db, async (client) => {
+      await repo.kunciPengguna(client, penggunaId);
+      const p = await repo.pengguna(client, penggunaId);
+      const tanggal = hariIni(p);
+      if ((await repo.xpTanggal(client, p.id, tanggal)) < p.target_harian) {
+        throw new GalatApi(409, 'PETI_BELUM_PENUH', 'Penuhi target harian dulu untuk membuka peti.');
+      }
+      const sebelum = await keadaanApel(client, penggunaId);
+      const baru = await repo.catatBonusTarget(client, {
+        penggunaId, idKlien: null, waktu: jam(), tanggal, jumlah: XP.TARGET_HARIAN,
+      });
+      const sesudah = await keadaanApel(client, penggunaId);
+      return {
+        baru,
+        bonus: XP.TARGET_HARIAN,
+        apelDidapat: apelBaru(sebelum.poin, sesudah.poin),
+        poin: sesudah.poin,
+        apel: sesudah.apel,
+        poinApel: sesudah.poinApel,
+        targetHarian: (await streakDan(client, p)).targetHarian,
+      };
+    });
+  }
+
   async function aturTarget(penggunaId, target) {
     await repo.aturTarget(db, penggunaId, target);
     return { targetHarian: target };
@@ -234,7 +267,7 @@ function buatGamifikasiService({ db, jam = () => new Date() }) {
   }
 
   return {
-    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, aturFoto, tandaiTutorial, lencana, beriMakan,
+    catatHasilLevel, catatHasilSesi, penggunaKiriman, hariIni, hasilKirimanLama, profil, aturTarget, aturFoto, tandaiTutorial, bukaPeti, lencana, beriMakan,
   };
 }
 

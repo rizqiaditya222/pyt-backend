@@ -49,6 +49,32 @@ async function catatBonusTarget(db, { penggunaId, idKlien, waktu, tanggal, jumla
   return rowCount === 1;
 }
 
+/** XP kiriman [idKlien] (tanpa bonus target) dan XP hari yang sama sebelum kiriman itu dicatat. */
+async function xpSebelumKiriman(db, penggunaId, idKlien) {
+  const { rows } = await db.query(
+    `WITH k AS (
+       SELECT min(id) AS id, min(tanggal) AS tanggal, COALESCE(sum(jumlah), 0)::int AS jumlah
+         FROM xp_log WHERE id_klien = $2 AND sumber <> '${SUMBER.TARGET_HARIAN}'
+     )
+     SELECT k.jumlah,
+            (SELECT COALESCE(sum(x.jumlah), 0)::int FROM xp_log x
+              WHERE x.pengguna_id = $1 AND x.tanggal = k.tanggal AND x.id < k.id
+                AND x.sumber <> '${SUMBER.TARGET_HARIAN}') AS sebelum
+       FROM k`,
+    [penggunaId, idKlien],
+  );
+  return rows[0] ?? { jumlah: 0, sebelum: 0 };
+}
+
+/** Peti (bonus target) tanggal itu sudah dibuka. */
+async function bonusTargetAda(db, penggunaId, tanggal) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM xp_log WHERE pengguna_id = $1 AND tanggal = $2 AND sumber = '${SUMBER.TARGET_HARIAN}'`,
+    [penggunaId, tanggal],
+  );
+  return rowCount > 0;
+}
+
 async function xpKiriman(db, idKlien) {
   const { rows } = await db.query(
     'SELECT sumber, jumlah FROM xp_log WHERE id_klien = $1 ORDER BY id',
@@ -208,6 +234,8 @@ module.exports = {
   tandaiTutorial,
   catatXp,
   catatBonusTarget,
+  bonusTargetAda,
+  xpSebelumKiriman,
   xpKiriman,
   xpTanggal,
   totalXp,

@@ -180,8 +180,9 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
     const res = await kirim(token, '/review/hasil', isi);
     expect(res.status).toBe(200);
     expect(res.body.duplikat).toBe(false);
-    // L01 dengan satu salah = 17 XP; Review +5 melewati target 20, jadi bonus target ikut.
-    expect(res.body.rincianXp).toEqual([{ sumber: 'REVIEW', jumlah: XP.REVIEW }, { sumber: 'TARGET_HARIAN', jumlah: XP.TARGET_HARIAN }]);
+    // L01 dengan satu salah = 17 XP; Review +5 melewati target 20. Bonus target menunggu peti dibuka.
+    expect(res.body.rincianXp).toEqual([{ sumber: 'REVIEW', jumlah: XP.REVIEW }]);
+    expect(res.body.targetTercapai).toBe(true);
     const ulang = await kirim(token, '/review/hasil', isi);
     expect(ulang.body).toEqual({ ...res.body, duplikat: true });
     const { rows } = await uji.db.query("SELECT count(*)::int AS n FROM xp_log WHERE pengguna_id = $1 AND sumber = 'REVIEW'", [id]);

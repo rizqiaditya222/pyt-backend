@@ -113,23 +113,22 @@ describe('gamifikasi lewat API', () => {
   const ambil = (token, url) => request(app).get(url).set('Authorization', `Bearer ${token}`);
   const jumlahXp = async (id) => (await uji.db.query('SELECT COALESCE(SUM(jumlah), 0)::int AS xp FROM xp_log WHERE pengguna_id = $1', [id])).rows[0].xp;
 
-  it('level pertama tanpa salah: XP, bonus target harian, dan lencana baru di respons', async () => {
+  it('level pertama tanpa salah: XP, target harian tercapai, dan lencana baru di respons', async () => {
     const { token } = await penggunaBaru('Asia/Jakarta');
     const res = await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z'));
     expect(res.status).toBe(200);
-    // 6 + 10 + 5 + combo 4 = 25 >= target 20, jadi bonus target +10.
+    // 6 + 10 + 5 + combo 4 = 25 >= target 20. Bonus target tidak otomatis: peti dibuka lewat POST /profil/peti.
     expect(res.body.rincianXp).toEqual([
       { sumber: 'LATIHAN', jumlah: 6 },
       { sumber: 'MISI', jumlah: 10 },
       { sumber: 'TANPA_SALAH', jumlah: 5 },
       { sumber: 'COMBO', jumlah: 4 },
-      { sumber: 'TARGET_HARIAN', jumlah: 10 },
     ]);
-    expect(res.body.xpDidapat).toBe(35);
-    // 35 poin = 3 apel, sisa 5 poin menuju apel berikutnya.
-    expect(res.body).toMatchObject({ apelDidapat: 3, apel: 3, poinApel: 5 });
+    expect(res.body.xpDidapat).toBe(25);
+    // 25 poin = 2 apel, sisa 5 poin menuju apel berikutnya.
+    expect(res.body).toMatchObject({ apelDidapat: 2, apel: 2, poinApel: 5 });
     expect(res.body.targetTercapai).toBe(true);
-    expect(res.body.targetHarian).toEqual({ target: 20, xpHariIni: 25, tercapai: true });
+    expect(res.body.targetHarian).toEqual({ target: 20, xpHariIni: 25, tercapai: true, petiDibuka: false });
     expect(res.body.streak).toEqual({ sekarang: 1, terbaik: 1 });
     expect(res.body.lencanaBaru).toEqual([
       { kode: 'baru_menetas', nama: 'Baru Menetas' },
@@ -155,7 +154,31 @@ describe('gamifikasi lewat API', () => {
     expect(ulang.body.targetTercapai).toBe(false);
     const ulangLagi = await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z'));
     expect(ulangLagi.body.xpDidapat).toBe(5);
-    expect(await jumlahXp(id)).toBe(35 + 5 + 5);
+    expect(await jumlahXp(id)).toBe(25 + 5 + 5);
+  });
+
+  it('POST /profil/peti membuka peti sekali sehari setelah target tercapai', async () => {
+    const { token, id } = await penggunaBaru();
+    const buka = () => request(app).post('/profil/peti').set('Authorization', `Bearer ${token}`).send({});
+    const belum = await buka();
+    expect(belum.status).toBe(409);
+    expect(belum.body.galat.kode).toBe('PETI_BELUM_PENUH');
+
+    await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z'));
+    const res = await buka();
+    expect(res.status).toBe(200);
+    // 25 + 10 = 35 poin: apel ke-3 didapat dari peti.
+    expect(res.body).toMatchObject({ baru: true, bonus: 10, apelDidapat: 1, poin: 35, apel: 3, poinApel: 5 });
+    expect(res.body.targetHarian).toMatchObject({ tercapai: true, petiDibuka: true });
+    expect(await jumlahXp(id)).toBe(35);
+
+    const lagi = await buka();
+    expect(lagi.body).toMatchObject({ baru: false, apelDidapat: 0, poin: 35 });
+    expect(await jumlahXp(id)).toBe(35);
+    expect((await ambil(token, '/profil')).body.targetHarian.petiDibuka).toBe(true);
+    // Bonus tidak ikut menghitung target (xpHariIni tetap 25).
+    expect((await ambil(token, '/profil')).body.targetHarian.xpHariIni).toBe(25);
+    expect((await request(app).post('/profil/peti')).status).toBe(401);
   });
 
   it('lencana tidak pernah diberikan dua kali', async () => {
@@ -221,7 +244,7 @@ describe('gamifikasi lewat API', () => {
     expect(Date.parse(p.bergabung)).not.toBeNaN();
     expect(p.levelSelesai).toBe(1);
     expect(p.akurasi).toBe(Math.round((6 * 100) / 8));
-    expect(p.targetHarian).toEqual({ target: 20, xpHariIni: 0, tercapai: false });
+    expect(p.targetHarian).toEqual({ target: 20, xpHariIni: 0, tercapai: false, petiDibuka: false });
     expect(p.xp7Hari).toHaveLength(7);
     expect(p.xp7Hari.at(-1)).toEqual({ tanggal: '2026-12-04', xp: 0 });
     expect(p.xp7Hari.at(-2)).toEqual({ tanggal: '2026-12-03', xp: 18 });
@@ -231,7 +254,8 @@ describe('gamifikasi lewat API', () => {
 
   it('POST /profil/makan: apel dimakan menambah XP 10, idempoten, dan ditolak bila apel habis', async () => {
     const { token } = await penggunaBaru();
-    await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z')); // 35 poin = 3 apel
+    await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z'));
+    await request(app).post('/profil/peti').set('Authorization', `Bearer ${token}`).send({}); // 25 + peti 10 = 35 poin = 3 apel
     const makan = (idKlien, jumlah) => request(app).post('/profil/makan').set('Authorization', `Bearer ${token}`)
       .send(jumlah === undefined ? { idKlien } : { idKlien, jumlah });
     const id1 = crypto.randomUUID();
@@ -289,7 +313,7 @@ describe('gamifikasi lewat API', () => {
     expect(benar.body).toEqual({ targetHarian: 30 });
     const res = await kirim(token, 'L01', sesi('L01', '2026-12-04T03:00:00Z'));
     expect(res.body.targetTercapai).toBe(false); // 25 < 30
-    expect(res.body.targetHarian).toEqual({ target: 30, xpHariIni: 25, tercapai: false });
+    expect(res.body.targetHarian).toEqual({ target: 30, xpHariIni: 25, tercapai: false, petiDibuka: false });
   });
 
   it('zona yang tidak dikenal diabaikan, zona dari kiriman hasil disimpan', async () => {

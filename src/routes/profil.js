@@ -6,6 +6,7 @@ function ruteProfil({ controller, wajibMasuk }) {
   const router = Router();
   router.use(wajibMasuk);
   router.get('/', controller.profil);
+  router.post('/peti', controller.bukaPeti);
   router.post('/makan', validasi(skema.makanApel), controller.beriMakan);
   router.put('/target', validasi(skema.targetHarian, skema.galatTargetHarian), controller.aturTarget);
   router.put('/foto', validasi(skema.fotoProfil, skema.galatFotoProfil), controller.aturFoto);
