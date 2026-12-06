@@ -3,11 +3,11 @@ const { GalatApi } = require('../middleware/galat');
 const repo = require('../repositories/latihanRepository');
 const gamifikasiRepository = require('../repositories/gamifikasiRepository');
 const levelRepository = require('../repositories/levelRepository');
-const { nilaiJawaban } = require('./hasilService');
+const { nilaiJawaban, soalVarian } = require('./hasilService');
 const { XP, hitungXpReview, hitungXpTantangan } = require('../aturan/xp');
 const { geserHari } = require('../aturan/hari');
 const {
-  pilihReview, ringkasanReview, pilihTantangan, pekan, namaTampilan,
+  pilihReview, ringkasanReview, pilihTantangan, pekan, namaTampilan, denganVarian,
 } = require('../aturan/latihan');
 
 /** Level yang harus selesai sebelum Tantangan Harian terbuka (docs/08 M12). */
@@ -31,7 +31,8 @@ function buatLatihanService({ db, gamifikasi }) {
       const s = info.get(j.soalId);
       if (!s || !bolehSoal(j.soalId)) throw hasilTidakSah('Ada jawaban untuk soal yang bukan bagian sesi ini.');
       if (!spesifikasi.has(s.levelId)) spesifikasi.set(s.levelId, (await levelRepository.cari(client, s.levelId)).spesifikasi);
-      const soal = spesifikasi.get(s.levelId).soal.find((x) => x.id === j.soalId);
+      const soal = soalVarian(spesifikasi.get(s.levelId), j.soalId, j.varian);
+      if (!soal) throw hasilTidakSah('Varian soal tidak ada.');
       if (soal.jenis === 'susun_blok' && !jejak.has(s.levelId)) {
         jejak.set(s.levelId, (await levelRepository.jejak(client, s.levelId)).isi);
       }
@@ -61,7 +62,8 @@ function buatLatihanService({ db, gamifikasi }) {
       const katalog = await repo.katalogSoal(client);
       const riwayat = await repo.riwayat(client, penggunaId);
       return {
-        soal: pilihReview(riwayat, katalog, saring),
+        // Varian acak setiap sesi Review (docs/05 §Varian soal); server tetap menilai ulang variannya.
+        soal: denganVarian(pilihReview(riwayat, katalog, saring), katalog, `${penggunaId}|${new Date().toISOString()}`),
         ...ringkasanReview(riwayat, katalog),
         xp: XP.REVIEW,
       };
@@ -113,7 +115,12 @@ function buatLatihanService({ db, gamifikasi }) {
       return {
         terkunci: false,
         tanggal,
-        soal: baris.soal_id.filter((id) => info.has(id)).map((id) => ({ levelId: info.get(id).levelId, soalId: id })),
+        // Varian tetap untuk pengguna dan tanggal yang sama, jadi tidak perlu disimpan.
+        soal: denganVarian(
+          baris.soal_id.filter((id) => info.has(id)).map((id) => ({ levelId: info.get(id).levelId, soalId: id })),
+          katalog,
+          `${penggunaId}|${tanggal}`,
+        ),
         selesai: baris.selesai,
         pekan: await pekanTantangan(client, penggunaId, tanggal),
         xp,

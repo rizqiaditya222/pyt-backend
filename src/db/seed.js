@@ -22,12 +22,27 @@ function periksaSoal(id, spec, jejak) {
   if (soal === undefined) return;
   if (!Array.isArray(soal) || soal.length !== 7) throw new Error(`${id}: soal harus berisi 7 soal.`);
   const puzzle = new Set(spec.puzzle.map((p) => p.id));
+  const idSoal = new Set(soal.map((s) => s.id));
+  for (const sid of Object.keys(spec.varianSoal ?? {})) {
+    if (!idSoal.has(sid)) throw new Error(`${id}.varian.json: soal ${sid} tidak ada di level ini.`);
+  }
   soal.forEach((s, i) => {
     const harapan = `${id}-S${i + 1}`;
     if (s.id !== harapan) throw new Error(`${id}: soal ke-${i + 1} ber-id ${s.id}, seharusnya ${harapan}.`);
     if (!JENIS_SOAL.has(s.jenis)) throw new Error(`${s.id}: jenis ${s.jenis} tidak dikenal.`);
     if ((i === 6) !== (s.jenis === 'misi')) throw new Error(`${s.id}: misi harus tepat di S7.`);
     if (s.jenis === 'misi' && !puzzle.has(s.puzzle)) throw new Error(`${s.id}: puzzle ${s.puzzle} tidak ada.`);
+    const varian = spec.varianSoal?.[s.id];
+    if (varian) {
+      if (!['tebak_output', 'isi_rumpang', 'lacak_variabel', 'cari_bug'].includes(s.jenis)) {
+        throw new Error(`${s.id}: jenis ${s.jenis} tidak boleh bervarian.`);
+      }
+      varian.forEach((v, k) => {
+        if (v.id !== s.id || v.jenis !== s.jenis || v.varian !== k + 1) {
+          throw new Error(`${id}.varian.json: varian ke-${k + 1} ${s.id} tidak cocok (id, jenis, atau nomor varian).`);
+        }
+      });
+    }
     if (s.jenis === 'susun_blok') {
       const jl = jejak.latihan?.[s.id];
       if (!jl) throw new Error(`${id}.jejak.json: latihan ${s.id} tidak ada. Jalankan precompute dulu.`);
@@ -36,6 +51,23 @@ function periksaSoal(id, spec, jejak) {
       }
     }
   });
+}
+
+/**
+ * Varian soal dari data/generated/Lxx.varian.json (tools/varian_soal) digabung ke spesifikasi sebagai
+ * `varianSoal`, sehingga GET /level/:id ikut mengirimnya. `templat` (bahan generator) dibuang dari soal.
+ */
+function gabungVarian(spec, folderJejak, id) {
+  const soal = spec.soal?.map((s) => {
+    const salinan = { ...s };
+    delete salinan.templat;
+    return salinan;
+  });
+  const berkas = path.join(folderJejak, `${id}.varian.json`);
+  if (!fs.existsSync(berkas)) return soal ? { ...spec, soal } : spec;
+  const { isi } = bacaJson(berkas);
+  if (isi.level !== id) throw new Error(`${id}.varian.json: level ${isi.level} tidak sama.`);
+  return { ...spec, soal, varianSoal: isi.soal };
 }
 
 /**
@@ -50,7 +82,7 @@ function bacaData(dataDir) {
 
   return berkas.map((nama) => {
     const id = nama.slice(0, 3);
-    const { isi: spec } = bacaJson(path.join(folderSpec, nama));
+    const spec = gabungVarian(bacaJson(path.join(folderSpec, nama)).isi, folderJejak, id);
     const posisi = katalog.get(id);
     if (!posisi) throw new Error(`${nama}: ${id} tidak ada di katalog.`);
     if (spec.id !== id) throw new Error(`${nama}: id ${spec.id} tidak sama dengan nama berkas.`);

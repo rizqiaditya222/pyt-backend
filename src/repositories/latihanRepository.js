@@ -3,13 +3,15 @@
 /** Semua soal latihan (tanpa misi) dari spesifikasi level yang sudah diimpor. */
 async function katalogSoal(db) {
   const { rows } = await db.query(
-    `SELECT l.id AS level_id, l.urutan, l.bab_urutan AS bab, s->>'id' AS soal_id, s->>'konsep' AS konsep, s->>'jenis' AS jenis
+    `SELECT l.id AS level_id, l.urutan, l.bab_urutan AS bab, s->>'id' AS soal_id, s->>'konsep' AS konsep, s->>'jenis' AS jenis,
+            COALESCE(jsonb_array_length(l.spesifikasi->'varianSoal'->(s->>'id')), 0) AS jumlah_varian
        FROM level l, jsonb_array_elements(COALESCE(l.spesifikasi->'soal', '[]'::jsonb)) s
       WHERE s->>'jenis' <> 'misi'
       ORDER BY l.urutan, s->>'id'`,
   );
   return rows.map((r) => ({
     soalId: r.soal_id, levelId: r.level_id, levelUrutan: r.urutan, bab: r.bab, konsep: r.konsep, jenis: r.jenis,
+    jumlahVarian: r.jumlah_varian,
   }));
 }
 
@@ -38,15 +40,15 @@ async function catatKiriman(db, { idKlien, penggunaId, jenis }) {
 async function simpanJawaban(db, { penggunaId, idKlien, jawaban }) {
   if (jawaban.length === 0) return;
   await db.query(
-    `INSERT INTO percobaan_soal (pengguna_id, level_id, id_klien, soal_id, jawaban, benar, waktu, durasi_ms)
-     SELECT $1, j.level_id, $2, j.soal_id, j.jawaban, j.benar, j.waktu, j.durasi_ms
+    `INSERT INTO percobaan_soal (pengguna_id, level_id, id_klien, soal_id, varian, jawaban, benar, waktu, durasi_ms)
+     SELECT $1, j.level_id, $2, j.soal_id, j.varian, j.jawaban, j.benar, j.waktu, j.durasi_ms
        FROM jsonb_to_recordset($3::jsonb)
-         AS j(level_id text, soal_id text, jawaban text, benar boolean, waktu timestamptz, durasi_ms integer)`,
+         AS j(level_id text, soal_id text, varian smallint, jawaban text, benar boolean, waktu timestamptz, durasi_ms integer)`,
     [
       penggunaId,
       idKlien,
       JSON.stringify(jawaban.map((j) => ({
-        level_id: j.levelId, soal_id: j.soalId, jawaban: j.jawaban, benar: j.benar, waktu: j.waktu, durasi_ms: j.durasiMs,
+        level_id: j.levelId, soal_id: j.soalId, varian: j.varian ?? 0, jawaban: j.jawaban, benar: j.benar, waktu: j.waktu, durasi_ms: j.durasiMs,
       }))),
     ],
   );

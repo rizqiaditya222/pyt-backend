@@ -5,7 +5,7 @@ const { spec, jawabanUntuk, sesi } = require('./bantu/sesi');
 const { bacaKamus } = require('../src/db/seed');
 const { XP, hitungXpTantangan } = require('../src/aturan/xp');
 const {
-  pilihReview, ringkasanReview, pilihTantangan, pekan, namaTampilan, kekuatan, KONSEP,
+  pilihReview, ringkasanReview, pilihTantangan, pekan, namaTampilan, kekuatan, KONSEP, denganVarian,
 } = require('../src/aturan/latihan');
 
 /** Katalog soal latihan dari data asli (sama dengan latihanRepository.katalogSoal). */
@@ -75,6 +75,16 @@ describe('aturan Review, Tantangan, dan Peringkat (tanpa basis data)', () => {
     expect(a.every((s) => selesai.has(s.levelId))).toBe(true);
     expect(pilihTantangan(KATALOG, selesai, 'u1|2026-12-04')).toEqual(a);
     expect(pilihTantangan(KATALOG, selesai, 'u1|2026-12-05')).not.toEqual(a);
+  });
+
+  it('varian: 0 bila soal tanpa varian, 0..n tetap untuk benih yang sama', () => {
+    const katalog = [{ soalId: 'L12-S1', jumlahVarian: 3 }, { soalId: 'L01-S1', jumlahVarian: 0 }];
+    const soal = [{ levelId: 'L12', soalId: 'L12-S1' }, { levelId: 'L01', soalId: 'L01-S1' }];
+    const a = denganVarian(soal, katalog, 'p|2026-12-06');
+    expect(a).toEqual(denganVarian(soal, katalog, 'p|2026-12-06'));
+    expect(a[1].varian).toBe(0);
+    const terlihat = new Set(Array.from({ length: 60 }, (_, i) => denganVarian(soal, katalog, `b${i}`)[0].varian));
+    expect([...terlihat].sort()).toEqual([0, 1, 2, 3]);
   });
 
   it('Tantangan berbobot ke level terbaru', () => {
@@ -154,7 +164,7 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
     await kirim(token, '/level/L01/hasil', sesi('L01', '2026-12-04T03:00:00Z', { salah: ['L01-S3'] }));
     const res = await ambil(token, '/review');
     expect(res.body.soal).toHaveLength(5);
-    expect(res.body.soal[0]).toEqual({ levelId: 'L01', soalId: 'L01-S3' });
+    expect(res.body.soal[0]).toEqual({ levelId: 'L01', soalId: 'L01-S3', varian: 0 }); // L01 tanpa varian
     expect(res.body.soal.every((s) => s.levelId === 'L01')).toBe(true);
     expect(res.body.menunggu).toBe(1);
     expect(res.body.seringKeliru).toEqual({ levelId: 'L01', soalId: 'L01-S3', salah: 1 });

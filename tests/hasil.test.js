@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const request = require('supertest');
 const { siapkanDb, buatAppUji, DATA_DIR } = require('./bantu/db');
-const { periksa, nilaiJawaban } = require('../src/services/hasilService');
+const { periksa, nilaiJawaban, soalVarian } = require('../src/services/hasilService');
+const progresRepository = require('../src/repositories/progresRepository');
 
 let uji;
 let app;
@@ -279,6 +280,27 @@ describe('jawaban soal latihan', () => {
     }
   });
 
+  it('jawaban varian dinilai dari variannya dan nomor varian tersimpan', async () => {
+    const { token, id } = await penggunaBaru();
+    await progresRepository.buka(uji.db, id, 'L12');
+    const v = baca('generated', 'L12.varian.json').soal['L12-S1'][1];
+    const asli = baca('spec', 'L12.json').soal[0];
+    const isi = kirimanBenar('L12');
+    isi.jawabanSoal = [
+      { soalId: 'L12-S1', varian: 2, jawaban: v.pilihan[v.jawaban], benar: true, waktu: '2026-12-02T05:58:00Z', durasiMs: 1000 },
+    ];
+    expect((await kirim(token, 'L12', isi)).status).toBe(200);
+    const { rows } = await uji.db.query('SELECT soal_id, varian FROM percobaan_soal WHERE pengguna_id = $1', [id]);
+    expect(rows).toEqual([{ soal_id: 'L12-S1', varian: 2 }]);
+
+    // Kunci soal asli bukan kunci varian 2, dan varian yang tidak ada ditolak.
+    for (const [varian, jawaban] of [[2, asli.pilihan[asli.jawaban]], [9, v.pilihan[v.jawaban]]]) {
+      const ulang = kirimanBenar('L12');
+      ulang.jawabanSoal = [{ soalId: 'L12-S1', varian, jawaban, benar: true, waktu: '2026-12-02T05:58:00Z', durasiMs: 1000 }];
+      expect((await kirim(token, 'L12', ulang)).status).toBe(422);
+    }
+  });
+
   it('validasi bentuk jawabanSoal', async () => {
     const { token } = await penggunaBaru();
     const isi = kirimanBenar('L01');
@@ -315,5 +337,26 @@ describe('nilaiJawaban (semua soal latihan di data/spec)', () => {
       }
     }
     expect(diperiksa).toBeGreaterThanOrEqual(48);
+  });
+
+  it('setiap varian: kuncinya benar, pilihan lain salah', () => {
+    let diperiksa = 0;
+    for (const id of LEVEL_ADA) {
+      const berkas = path.join(DATA_DIR, 'generated', `${id}.varian.json`);
+      if (!fs.existsSync(berkas)) continue;
+      const spesifikasi = { ...baca('spec', `${id}.json`), varianSoal: baca('generated', `${id}.varian.json`).soal };
+      for (const [soalId, daftar] of Object.entries(spesifikasi.varianSoal)) {
+        daftar.forEach((v, k) => {
+          diperiksa += 1;
+          const s = soalVarian(spesifikasi, soalId, k + 1);
+          expect(s).toBe(v);
+          if (s.pilihan) s.pilihan.forEach((p, i) => expect(nilaiJawaban(s, p, {})).toBe(i === s.jawaban));
+          if (s.jenis === 'cari_bug') expect(nilaiJawaban(s, String(s.barisSalah), {})).toBe(true);
+        });
+        expect(soalVarian(spesifikasi, soalId, daftar.length + 1)).toBeNull();
+        expect(soalVarian(spesifikasi, soalId, 0).id).toBe(soalId);
+      }
+    }
+    expect(diperiksa).toBeGreaterThanOrEqual(27);
   });
 });

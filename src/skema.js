@@ -65,6 +65,8 @@ const hasil = z.object({
     .array(
       z.object({
         soalId: z.string().min(1).max(64),
+        // Varian soal (docs/05 §Varian soal); tanpa field = soal asli, untuk aplikasi versi lama.
+        varian: z.number().int().min(0).max(100).default(0),
         jawaban: z.string().max(4000),
         benar: z.boolean(),
         waktu: z.iso.datetime({ offset: true }),
@@ -79,6 +81,7 @@ const jawabanSesi = z
   .array(
     z.object({
       soalId: z.string().min(1).max(64),
+      varian: z.number().int().min(0).max(100).default(0),
       jawaban: z.string().max(4000),
       benar: z.boolean(),
       waktu: z.iso.datetime({ offset: true }),

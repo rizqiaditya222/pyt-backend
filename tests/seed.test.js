@@ -80,6 +80,25 @@ describe('seed', () => {
       expect(soal[6]).toEqual({ id: 'L02-S7', jenis: 'misi', puzzle: 'L02-P1' });
     });
 
+    it('varian soal digabung ke spesifikasi tanpa templat', async () => {
+      await seed(uji.db, DATA_DIR);
+      const { rows } = await uji.db.query(`SELECT spesifikasi FROM level WHERE id = 'L12'`);
+      const { soal, varianSoal } = rows[0].spesifikasi;
+      expect(Object.keys(varianSoal).sort()).toEqual(['L12-S1', 'L12-S2', 'L12-S4', 'L12-S5']);
+      expect(varianSoal['L12-S1'].map((v) => v.varian)).toEqual([1, 2, 3]);
+      expect(soal.some((s) => 'templat' in s)).toBe(false);
+      const { rows: l01 } = await uji.db.query(`SELECT spesifikasi FROM level WHERE id = 'L01'`);
+      expect(l01[0].spesifikasi.varianSoal).toBeUndefined();
+    });
+
+    it('menolak varian yang tidak cocok dengan soalnya', () => denganFolder((folder) => {
+      salinLevel(folder, 'L12', (s) => s);
+      const isi = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'generated', 'L12.varian.json'), 'utf8'));
+      isi.soal['L12-S1'][0].jenis = 'benar_salah';
+      fs.writeFileSync(path.join(folder, 'generated', 'L12.varian.json'), JSON.stringify(isi));
+      expect(() => bacaData(folder)).toThrow(/varian ke-1 L12-S1/);
+    }));
+
     it('menolak id soal yang tidak berurutan', () => denganFolder((folder) => {
       salinLevel(folder, 'L01', (s) => { s.soal[2].id = 'L01-S9'; return s; });
       expect(() => bacaData(folder)).toThrow(/seharusnya L01-S3/);

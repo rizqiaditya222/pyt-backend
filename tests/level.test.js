@@ -67,7 +67,17 @@ describe('GET /level/:id dan /level/:id/jejak', () => {
   it.each(LEVEL_ADA)('%s: isi sama dengan data/spec dan data/generated', async (id) => {
     const spec = await get(`/level/${id}`);
     expect(spec.status).toBe(200);
-    expect(spec.body).toEqual(baca('spec', `${id}.json`));
+    // Seed membuang `templat` dan menggabung <level>.varian.json sebagai varianSoal (docs/05 §Varian soal).
+    const harapan = baca('spec', `${id}.json`);
+    harapan.soal = harapan.soal.map((s) => {
+      const salinan = { ...s };
+      delete salinan.templat;
+      return salinan;
+    });
+    if (fs.existsSync(path.join(DATA_DIR, 'generated', `${id}.varian.json`))) {
+      harapan.varianSoal = baca('generated', `${id}.varian.json`).soal;
+    }
+    expect(spec.body).toEqual(harapan);
     const jejak = await get(`/level/${id}/jejak`);
     expect(jejak.status).toBe(200);
     expect(jejak.body).toEqual(baca('generated', `${id}.jejak.json`));

@@ -140,6 +140,18 @@ function pilihTantangan(katalog, levelSelesai, benih, jumlah = JUMLAH_SOAL) {
   return dipilih.map((s) => ({ levelId: s.levelId, soalId: s.soalId }));
 }
 
+/**
+ * Menambahkan nomor `varian` ke setiap soal sesi: 0 = soal asli, 1..n = varian dari templat
+ * (docs/05 §Varian soal). Undian per soal dengan benih `${benih}|${soalId}`, jadi tetap untuk benih yang sama.
+ */
+function denganVarian(soal, katalog, benih) {
+  const jumlah = new Map(katalog.map((s) => [s.soalId, s.jumlahVarian ?? 0]));
+  return soal.map((s) => {
+    const n = jumlah.get(s.soalId) ?? 0;
+    return { ...s, varian: n === 0 ? 0 : Math.floor(acakTetap(`${benih}|${s.soalId}`)() * (n + 1)) };
+  });
+}
+
 /** Senin dan Minggu pekan yang memuat `tanggal` ('YYYY-MM-DD'). */
 function pekan(tanggal) {
   const hari = new Date(`${tanggal}T00:00:00Z`).getUTCDay();
@@ -159,4 +171,5 @@ function namaTampilan(email) {
 
 module.exports = {
   JUMLAH_SOAL, KONSEP, statistikSoal, pilihReview, ringkasanReview, kekuatan, pilihTantangan, acakTetap, pekan, namaTampilan,
+  denganVarian,
 };

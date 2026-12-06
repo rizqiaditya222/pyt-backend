@@ -67,13 +67,22 @@ function nilaiJawaban(soal, jawaban, jejak) {
 }
 
 /**
+ * Soal yang dijawab: varian 0 = soal asli di spesifikasi, varian n = `varianSoal[soalId][n-1]`
+ * (docs/05 §Varian soal). Mengembalikan null bila soal atau variannya tidak ada.
+ */
+function soalVarian(spesifikasi, soalId, varian = 0) {
+  const asli = (spesifikasi.soal ?? []).find((s) => s.id === soalId && s.jenis !== 'misi');
+  if (!asli || !varian) return asli ?? null;
+  return spesifikasi.varianSoal?.[soalId]?.[varian - 1] ?? null;
+}
+
+/**
  * Jawaban latihan harus milik soal latihan level ini, dan nilai `benar` dari klien harus sama dengan
  * penilaian server. Kelengkapan tidak diwajibkan, karena antrean versi lama tidak membawa jawaban.
  */
 function periksaJawabanSoal(spesifikasi, jejak, jawabanSoal) {
-  const soal = new Map((spesifikasi.soal ?? []).filter((s) => s.jenis !== 'misi').map((s) => [s.id, s]));
   for (const j of jawabanSoal) {
-    const s = soal.get(j.soalId);
+    const s = soalVarian(spesifikasi, j.soalId, j.varian);
     if (!s) throw hasilTidakSah('Ada jawaban untuk soal yang bukan bagian level ini.');
     if (nilaiJawaban(s, j.jawaban, jejak) !== j.benar) {
       throw hasilTidakSah('Penilaian jawaban latihan tidak sesuai dengan kunci.');
@@ -142,4 +151,4 @@ function buatHasilService({ db, gamifikasi }) {
   return { kirim };
 }
 
-module.exports = { buatHasilService, periksa, percobaanTerakhir, nilaiJawaban, periksaJawabanSoal };
+module.exports = { buatHasilService, periksa, percobaanTerakhir, nilaiJawaban, periksaJawabanSoal, soalVarian };
