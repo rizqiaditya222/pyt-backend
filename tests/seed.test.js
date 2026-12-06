@@ -89,7 +89,7 @@ describe('seed', () => {
       expect(soal.some((s) => 'templat' in s)).toBe(false);
       const { rows: l01 } = await uji.db.query(`SELECT spesifikasi FROM level WHERE id = 'L01'`);
       expect(l01[0].spesifikasi.varianSoal).toBeUndefined();
-    });
+    }, 60000); // seed penuh lewat tunnel bisa lebih dari 30 detik
 
     it('menolak varian yang tidak cocok dengan soalnya', () => denganFolder((folder) => {
       salinLevel(folder, 'L12', (s) => s);
