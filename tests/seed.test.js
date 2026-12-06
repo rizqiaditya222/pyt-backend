@@ -87,8 +87,9 @@ describe('seed', () => {
       expect(Object.keys(varianSoal).sort()).toEqual(['L12-S1', 'L12-S2', 'L12-S4', 'L12-S5']);
       expect(varianSoal['L12-S1'].map((v) => v.varian)).toEqual([1, 2, 3]);
       expect(soal.some((s) => 'templat' in s)).toBe(false);
-      const { rows: l01 } = await uji.db.query(`SELECT spesifikasi FROM level WHERE id = 'L01'`);
-      expect(l01[0].spesifikasi.varianSoal).toBeUndefined();
+      // Benar/salah dan susun blok tidak bervarian.
+      const { rows: l02 } = await uji.db.query(`SELECT spesifikasi FROM level WHERE id = 'L02'`);
+      expect(Object.keys(l02[0].spesifikasi.varianSoal).sort()).toEqual(['L02-S1', 'L02-S2', 'L02-S3', 'L02-S4']);
     }, 60000); // seed penuh lewat tunnel bisa lebih dari 30 detik
 
     it('menolak varian yang tidak cocok dengan soalnya', () => denganFolder((folder) => {

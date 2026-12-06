@@ -164,7 +164,8 @@ describe('Review, Tantangan, Kamus, dan Peringkat lewat API', () => {
     await kirim(token, '/level/L01/hasil', sesi('L01', '2026-12-04T03:00:00Z', { salah: ['L01-S3'] }));
     const res = await ambil(token, '/review');
     expect(res.body.soal).toHaveLength(5);
-    expect(res.body.soal[0]).toEqual({ levelId: 'L01', soalId: 'L01-S3', varian: 0 }); // L01 tanpa varian
+    expect(res.body.soal[0]).toMatchObject({ levelId: 'L01', soalId: 'L01-S3' });
+    expect([0, 1, 2, 3]).toContain(res.body.soal[0].varian); // L01-S3 punya 3 varian, 0 = soal asli
     expect(res.body.soal.every((s) => s.levelId === 'L01')).toBe(true);
     expect(res.body.menunggu).toBe(1);
     expect(res.body.seringKeliru).toEqual({ levelId: 'L01', soalId: 'L01-S3', salah: 1 });
