@@ -5,6 +5,7 @@ const { ruteAuth } = require('./routes/auth');
 const { rutePeta, ruteLevel } = require('./routes/level');
 const { ruteProfil, ruteLencana } = require('./routes/profil');
 const { ruteLatihan } = require('./routes/latihan');
+const { ruteLog } = require('./routes/log');
 const { tidakDitemukan, penanganGalat } = require('./middleware/galat');
 const { wajibMasuk } = require('./middleware/auth');
 const { buatTokenService } = require('./services/tokenService');
@@ -19,6 +20,7 @@ const { buatAuthController } = require('./controllers/authController');
 const { buatLevelController } = require('./controllers/levelController');
 const { buatProfilController } = require('./controllers/profilController');
 const { buatLatihanController } = require('./controllers/latihanController');
+const { buatLogController } = require('./controllers/logController');
 
 /**
  * Membuat aplikasi Express tanpa menyalakan server, agar bisa diuji dengan Supertest.
@@ -60,6 +62,7 @@ function buatApp({ db, config: timpa = {}, verifikasiGoogle, kirimEmail, jam } =
     app.use('/level', ruteLevel({ controller: levelController, wajibMasuk: masuk }));
     app.use('/profil', ruteProfil({ controller: profilController, wajibMasuk: masuk }));
     app.use('/lencana', ruteLencana({ controller: profilController, wajibMasuk: masuk }));
+    app.use('/log', ruteLog({ controller: buatLogController({ db }), wajibMasuk: masuk }));
     app.use('/', ruteLatihan({
       controller: buatLatihanController(buatLatihanService({ db, gamifikasi })),
       wajibMasuk: masuk,

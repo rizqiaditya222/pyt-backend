@@ -1,6 +1,7 @@
 const { z } = require('zod');
 
 const { TARGET_PILIHAN } = require('./aturan/xp');
+const { MAKS_BATCH, MAKS_UKURAN_DATA, JENIS_KEJADIAN } = require('./aturan/logAktivitas');
 
 const HASIL = ['BENAR', 'SALAH', 'GALAT', 'GALAT_AWAL', 'BATAS_LANGKAH'];
 
@@ -147,8 +148,29 @@ const galatTargetHarian = {
   targetHarian: { kode: 'TARGET_TIDAK_VALID', pesan: `Target harian hanya bisa ${TARGET_PILIHAN.join(', ')} XP.` },
 };
 
+
+/** POST /log (2026-12-07): kejadian log aktivitas, maksimal MAKS_BATCH per permintaan. id_pengguna dari token. */
+const kejadianLog = z.object({
+  idKlien: z.uuid(),
+  idSesi: z.uuid(),
+  urutan: z.number().int().min(0).max(1_000_000),
+  jenis: z.string().refine((j) => JENIS_KEJADIAN.has(j)),
+  waktuKlien: z.number().int().min(0).max(8_640_000_000_000_000),
+  versiApp: z.string().min(1).max(32),
+  versiSkema: z.number().int().min(1).max(1000),
+  data: z.record(z.string(), z.unknown()).refine((d) => Buffer.byteLength(JSON.stringify(d)) <= MAKS_UKURAN_DATA).default({}),
+});
+
+const logBatch = z.object({
+  kejadian: z.array(kejadianLog).min(1).max(MAKS_BATCH),
+});
+
+const galatLog = {
+  kejadian: { kode: 'LOG_TIDAK_VALID', pesan: `Kejadian log harus 1 sampai ${MAKS_BATCH}, dengan jenis dan ukuran data yang dikenal.` },
+};
+
 module.exports = {
   masukEmail, galatMasukEmail, daftar, galatDaftar, lupaSandi, aturUlangSandi, galatAturUlangSandi, masukGoogle, tokenRefresh, hasil, targetHarian, galatTargetHarian,
   hasilReview, hasilTantangan, saringReview, makanApel, fotoProfil, galatFotoProfil, FOTO_PROFIL,
-  tutorial, galatTutorial, BAGIAN_TUTORIAL,
+  tutorial, galatTutorial, BAGIAN_TUTORIAL, logBatch, galatLog,
 };
